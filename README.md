@@ -27,6 +27,8 @@ one folder, so they are never locked in.
 | Hide sidebar | Ctrl+Shift+F |
 | Word count | Ctrl+Shift+C |
 | Dictate (speak to type, offline) | Ctrl+Shift+D to start and stop, Esc to discard |
+| Print or save as PDF | Ctrl+P |
+| Paste without formatting | Ctrl+Shift+V |
 | All shortcuts | Ctrl+/ |
 
 ## Dictation

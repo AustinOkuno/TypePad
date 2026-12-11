@@ -8,3 +8,4 @@ app.start().catch((err) => {
 });
 // Handy for debugging in devtools and for e2e tests.
 (window as unknown as { typepad: App }).typepad = app;
+

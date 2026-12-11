@@ -36,6 +36,9 @@ export class TauriBackend implements Backend {
   saveSettings(settings: Record<string, unknown>) {
     return invoke<void>('save_settings', { settings });
   }
+  print() {
+    return invoke<void>('print_page');
+  }
   syncInfo() {
     return invoke<SyncInfo>('sync_info');
   }

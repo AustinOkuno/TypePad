@@ -124,6 +124,12 @@ fn notes_root_from(settings: &Map<String, Value>, default_root: &Path) -> PathBu
         .unwrap_or_else(|| default_root.to_path_buf())
 }
 
+/// Opens the system print dialog (which also offers "Print to File" as PDF).
+#[tauri::command]
+fn print_page(window: tauri::WebviewWindow) -> Res<()> {
+    window.print().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -163,6 +169,7 @@ pub fn run() {
             dictation::dictation_start,
             dictation::dictation_stop,
             dictation::dictation_cancel,
+            print_page,
             sync_info,
             sync_setup,
             sync_now

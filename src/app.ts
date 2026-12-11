@@ -473,6 +473,17 @@ export class App {
     }
   }
 
+  async print() {
+    await this.flush();
+    this.bubble.hide();
+    document.title = this.current ? stripExt(basename(this.current.path)) : 'TypePad';
+    try {
+      await this.backend.print();
+    } catch (err) {
+      toast(`Couldn't print: ${err}`);
+    }
+  }
+
   showWordCount() {
     const cc = this.editor.storage.characterCount;
     const { from, to, empty } = this.editor.state.selection;
@@ -614,6 +625,7 @@ export class App {
       { id: 'open', label: 'Open note…', keys: 'Ctrl+O', group: 'File', keywords: 'switch go to file', run: () => this.openQuickSwitcher() },
       { id: 'rename', label: 'Rename note', group: 'File', run: () => this.current && void this.renameEntry(this.current.path) },
       { id: 'trash', label: 'Move note to trash', group: 'File', keywords: 'delete remove', run: () => this.current && void this.trashEntry(this.current.path) },
+      { id: 'print', label: 'Print or save as PDF', keys: 'Ctrl+P', group: 'File', keywords: 'export pdf download', run: () => void this.print() },
       { id: 'search', label: 'Search all notes', keys: 'Ctrl+Shift+S', group: 'File', run: () => this.focusSearch() },
       { id: 'find', label: 'Find in note', keys: 'Ctrl+F', group: 'Edit', run: () => this.findbar.open(false) },
       { id: 'replace', label: 'Find and replace', keys: 'Ctrl+H', group: 'Edit', run: () => this.findbar.open(true) },
@@ -700,7 +712,7 @@ export class App {
             {
               n: () => void this.newNote(),
               o: () => this.openQuickSwitcher(),
-              p: () => this.openQuickSwitcher(),
+              p: () => void this.print(),
               s: () => void this.flush().then(() => toast('Saved', undefined, 1000)),
               f: () => this.findbar.open(false),
               h: () => this.findbar.open(true),

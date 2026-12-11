@@ -146,6 +146,10 @@ export class MemoryBackend implements Backend {
     this.save();
   }
 
+  async print() {
+    window.print();
+  }
+
   async syncInfo(): Promise<SyncInfo> {
     const sync = this.store.sync;
     return { gitInstalled: true, repo: !!sync, remote: sync?.remote ?? '', branch: sync ? 'main' : '' };

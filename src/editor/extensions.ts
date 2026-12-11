@@ -4,6 +4,7 @@ import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { Placeholder, CharacterCount } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { FindReplace } from './findReplace';
+import { MarkdownPaste } from './markdownPaste';
 import { Autocorrect } from './autocorrect';
 import { Spellcheck, type SpellcheckOptions } from './spellcheck';
 
@@ -73,6 +74,7 @@ export function buildExtensions(opts: ExtensionOptions = {}) {
     DocsShortcuts,
     SmartTyping.configure({ isEnabled: opts.smartPunctuation ?? (() => true) }),
     FindReplace,
+    MarkdownPaste,
     Autocorrect.configure({ isEnabled: opts.autocorrect ?? (() => true) }),
     Spellcheck.configure(opts.spellcheck ?? {}),
   ];

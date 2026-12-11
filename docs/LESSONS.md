@@ -18,6 +18,25 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   off unless `localStorage['typepad.fakeDictation']` is set, so e2e can script
   mic/no-mic/download paths and the dev server stays honest.
 
+## 2026-12-11 Polish
+- **Don't reuse a branch after its PR is squash-merged**: catching it up needs a
+  force-push, which the environment blocks. Rule: start each PR on a fresh
+  `claude/<topic>-<timestamp>` branch from the latest `origin/main`.
+- **Parallel threads collide on `extensions.ts`, `app.css` and LESSONS.md.**
+  The conflicts were all "keep both" appends. Rule: merge `origin/main` into
+  the PR branch right before merging, and add new CSS/extension entries at
+  the end of their lists.
+- **Tauri `WebviewWindow::print()` opens the GTK print dialog** with "Print to
+  File" (PDF) on Linux; verified headless with `xdotool key ctrl+p` under
+  xvfb. Check `@media print` CSS with Playwright `emulateMedia({ media: 'print' })`.
+- **`onCloseRequested` destroys the window itself** after the handler resolves,
+  so it needs the `core:window:allow-destroy` capability. Register only ONE
+  close handler (`App.syncOnClose`): a second one destroys the window as soon
+  as it finishes, cutting the other's work short.
+- **A debug Tauri build loads the Vite dev server** (devUrl), so start
+  `npx vite --port 1420` before running `target/debug/typepad`. Debug builds
+  take ~1 min vs ~6 min for the LTO release build: use them for smoke tests.
+
 ## 2026-12-11 Sync
 - **A disabled button drops focus to `<body>`, so Escape stopped closing the
   dialog** (overlay keydown listens on the overlay). Rule: in dialogs, guard
