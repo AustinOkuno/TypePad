@@ -13,6 +13,8 @@ export interface Settings {
   notesDir: string; // empty = default (~/Documents/TypePad)
   lastOpened: string;
   expandedFolders: string[];
+  /** Minutes between automatic syncs; 0 = only on open, focus and quit. */
+  syncInterval: number;
 }
 
 export const FONT_CHOICES: { label: string; value: string }[] = [
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notesDir: '',
   lastOpened: '',
   expandedFolders: [],
+  syncInterval: 5,
 };
 
 const WIDTHS: Record<Settings['lineWidth'], string> = {
@@ -61,6 +64,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
   }
   out.fontSize = Math.min(32, Math.max(10, Math.round(out.fontSize)));
   if (!['dark', 'mint', 'light'].includes(out.theme)) out.theme = 'dark';
+  out.syncInterval = Math.min(240, Math.max(0, Math.round(out.syncInterval)));
   if (!(out.lineWidth in WIDTHS)) out.lineWidth = 'medium';
   return out;
 }

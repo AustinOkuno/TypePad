@@ -116,6 +116,12 @@ input, select { font: inherit; color: inherit; }
 .topbar .save-state { color: var(--faint); font-size: 12px; padding: 0 8px; }
 .topbar .save-state.dirty { color: var(--muted); }
 .topbar .save-state.error { color: var(--danger); }
+.topbar .sync-state { color: var(--faint); font-size: 12px; padding: 2px 8px; border-radius: var(--radius); }
+.topbar .sync-state:hover { background: var(--hover); color: var(--muted); }
+.topbar .sync-state.off { display: none; }
+.topbar .sync-state.syncing { color: var(--muted); }
+.topbar .sync-state.offline { color: var(--muted); font-style: italic; }
+.topbar .sync-state.error { color: var(--danger); }
 
 .scroller { flex: 1; overflow: auto; }
 .page { max-width: var(--editor-width); margin: 0 auto; padding: 24px 48px 40vh; }
@@ -208,6 +214,16 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
 .settings .path { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .settings .path code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .settings .note { color: var(--faint); font-size: 12px; }
+.sync-settings { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+.sync-settings h3 { margin: 0; font-size: 14px; }
+.sync-settings .field { display: grid; grid-template-columns: 160px 1fr; align-items: center; gap: 12px; }
+.sync-settings .sync-remote { flex: 1; min-width: 0; font-family: var(--editor-font); font-size: 12px; }
+.sync-settings .sync-line { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
+.sync-settings .sync-line.error { color: var(--danger); }
+.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.linklike { color: var(--accent); padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.sync-help { grid-template-columns: 140px 1fr; max-width: 560px; }
+.stats.sync-help span:nth-child(even) { text-align: left; color: var(--muted); }
 
 .menu { position: fixed; z-index: 30; min-width: 180px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; }
 .menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; }

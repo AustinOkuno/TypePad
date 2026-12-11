@@ -8,6 +8,8 @@ export interface SettingsPanelDeps {
   canPickFolder: boolean;
   update(patch: Partial<Settings>): void;
   pickFolder(): Promise<void>;
+  /** Extra sections (e.g. Sync) shown after the folder setting. */
+  extra?: HTMLElement[];
 }
 
 function select<T extends string | number>(value: T, options: { label: string; value: T }[], onChange: (v: T) => void) {
@@ -80,6 +82,7 @@ export function openSettings(d: SettingsPanelDeps) {
       ),
     ),
     h('div', { class: 'note' }, 'Notes are plain Markdown files, so any folder works, including one synced by Syncthing or git.'),
+    ...(d.extra ?? []),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => closeOverlay() }, 'Done')),
   );
   showOverlay(panel);

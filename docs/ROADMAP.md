@@ -9,6 +9,11 @@
 - Command palette, settings, keyboard shortcut sheet
 - CI (types, unit, e2e, clippy, Rust tests) and a .deb build on every merge
 
+## Done (sync)
+- Git sync of the notes folder via system git: commit, pull --rebase, push on
+  a timer, on focus, on close and on Ctrl+Alt+S; conflicts keep both versions;
+  Settings > Sync setup; top-bar status; Syncthing guide in `docs/SYNC.md`
+
 ## Next (parallel threads)
 1. **Spellcheck + autocorrect**: red underlines and right-click suggestions.
    Plan: enable WebKitGTK spellcheck (enchant/hunspell) from Rust via
@@ -17,8 +22,8 @@
 2. **Dictation (offline)**: whisper.cpp via `whisper-rs`, mic capture with
    `cpal`, model download on first use (base.en ~140 MB) into app data dir;
    palette command + Ctrl+Shift+D to toggle; text inserted at cursor.
-3. **Sync**: git-backed notes folder (auto commit + pull/push on a timer and
-   on focus) with clear conflict handling; docs for Syncthing as an alternative.
+3. ~~Sync~~ (done). Follow-ups: a "Conflicts" palette command that lists
+   conflict copies; version history per note (`git log -p` of one file).
 4. **Packaging polish**: .desktop entry, icon, app menu category, install docs.
 
 ## Ideas
