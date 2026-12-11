@@ -26,6 +26,8 @@ one folder, so they are never locked in.
 | Search all notes | Ctrl+Shift+S |
 | Hide sidebar | Ctrl+Shift+F |
 | Word count | Ctrl+Shift+C |
+| Print or save as PDF | Ctrl+P |
+| Paste without formatting | Ctrl+Shift+V |
 | All shortcuts | Ctrl+/ |
 
 ## Develop

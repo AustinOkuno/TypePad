@@ -2,6 +2,16 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-11 Polish
+- **Tauri `WebviewWindow::print()` opens the GTK print dialog** with "Print to
+  File" (PDF) on Linux; verified headless with `xdotool key ctrl+p` under
+  xvfb. Check `@media print` CSS with Playwright `emulateMedia({ media: 'print' })`.
+- **`onCloseRequested` destroys the window itself** after the handler resolves,
+  so it needs the `core:window:allow-destroy` capability.
+- **A debug Tauri build loads the Vite dev server** (devUrl), so start
+  `npx vite --port 1420` before running `target/debug/typepad`. Debug builds
+  take ~1 min vs ~6 min for the LTO release build: use them for smoke tests.
+
 ## 2026-12-11 Scaffold
 - **Tauri bundle `category` must be one of its fixed names** ("Office" fails
   with "invalid category"; use "Productivity"). The error only appears at the

@@ -81,6 +81,12 @@ fn notes_root_from(settings: &Map<String, Value>, default_root: &Path) -> PathBu
         .unwrap_or_else(|| default_root.to_path_buf())
 }
 
+/// Opens the system print dialog (which also offers "Print to File" as PDF).
+#[tauri::command]
+fn print_page(window: tauri::WebviewWindow) -> Res<()> {
+    window.print().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -110,7 +116,8 @@ pub fn run() {
             trash_entry,
             search_notes,
             load_settings,
-            save_settings
+            save_settings,
+            print_page
         ])
         .run(tauri::generate_context!())
         .expect("error while running TypePad");

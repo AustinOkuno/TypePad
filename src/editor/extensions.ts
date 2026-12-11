@@ -4,6 +4,7 @@ import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { Placeholder, CharacterCount } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { FindReplace } from './findReplace';
+import { MarkdownPaste } from './markdownPaste';
 
 /**
  * Google Docs shortcuts that TipTap does not provide out of the box.
@@ -69,5 +70,6 @@ export function buildExtensions(opts: ExtensionOptions = {}) {
     DocsShortcuts,
     SmartTyping.configure({ isEnabled: opts.smartPunctuation ?? (() => true) }),
     FindReplace,
+    MarkdownPaste,
   ];
 }

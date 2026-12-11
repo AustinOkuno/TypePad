@@ -141,4 +141,8 @@ export class MemoryBackend implements Backend {
     this.store.settings = { ...settings };
     this.save();
   }
+
+  async print() {
+    window.print();
+  }
 }
