@@ -26,9 +26,17 @@ one folder, so they are never locked in.
 | Search all notes | Ctrl+Shift+S |
 | Hide sidebar | Ctrl+Shift+F |
 | Word count | Ctrl+Shift+C |
+| Dictate (speak to type, offline) | Ctrl+Shift+D to start and stop, Esc to discard |
 | Print or save as PDF | Ctrl+P |
 | Paste without formatting | Ctrl+Shift+V |
 | All shortcuts | Ctrl+/ |
 
+## Dictation
+Press Ctrl+Shift+D, talk, and press it again: your words appear at the cursor.
+Speech is turned into text on your computer with whisper.cpp, so nothing is
+sent anywhere. The first time, TypePad downloads the English speech model
+(about 148 MB) into `~/.local/share/dev.okuno.typepad/models/`.
+
 ## Develop
+Rust build needs `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libasound2-dev libclang-dev cmake`.
 See `CLAUDE.md` for architecture and commands.

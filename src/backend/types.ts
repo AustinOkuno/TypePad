@@ -1,3 +1,5 @@
+import type { DictationApi } from '../dictation/api';
+
 /** A file or folder inside the notes folder. Paths are relative, `/`-separated. */
 export interface Entry {
   name: string;
@@ -57,4 +59,6 @@ export interface Backend {
   syncSetup(remote: string): Promise<SyncInfo>;
   /** Commit, pull --rebase, push. Never loses text: conflicts keep both versions. */
   syncNow(): Promise<SyncResult>;
+  /** Offline speech-to-text. */
+  readonly dictation: DictationApi;
 }

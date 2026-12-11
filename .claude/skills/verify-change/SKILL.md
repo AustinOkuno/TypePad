@@ -12,7 +12,8 @@ Run from the repo root. Stop at the first failure, fix, and re-run only what fai
 3. `npx playwright test --trace off` (starts `npm run dev` itself; memory backend)
 4. If `src-tauri/` changed:
    `cd src-tauri && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test`
-   (needs `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev` installed via apt)
+   (needs `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libasound2-dev libclang-dev cmake`
+   installed via apt; the first build compiles whisper.cpp and takes ~2 min)
 5. If the UI changed, use the `ui-screenshot` skill and actually look at the
    screenshots in dark and light themes.
 6. Add a test for the new behaviour if none covers it. A feature without a

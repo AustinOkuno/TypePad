@@ -21,9 +21,9 @@
    ~100 autocorrect fixes undone by Backspace. Follow-ups: other languages
    (load system dictionaries from `/usr/share/hunspell`), a palette command to
    edit the personal dictionary, autocorrect on Enter.
-2. **Dictation (offline)**: whisper.cpp via `whisper-rs`, mic capture with
-   `cpal`, model download on first use (base.en ~140 MB) into app data dir;
-   palette command + Ctrl+Shift+D to toggle; text inserted at cursor.
+2. ~~**Dictation (offline)**~~ Done: Ctrl+Shift+D / palette, whisper.cpp
+   base.en downloaded on first use. Follow-ups: live partial text while
+   speaking, model choice (tiny/small, multilingual) in Settings, mic picker.
 3. ~~Sync~~ (done). Follow-ups: a "Conflicts" palette command that lists
    conflict copies; version history per note (`git log -p` of one file).
 4. **Packaging polish**: .desktop entry, icon, app menu category, install docs.
