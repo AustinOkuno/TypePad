@@ -1,0 +1,638 @@
+import { Editor } from '@tiptap/core';
+import { EditorState, TextSelection } from '@tiptap/pm/state';
+import type { Backend, Entry } from './backend';
+import { basename, dirname, join, slugTitle, stripExt, uniqueName } from './backend/paths';
+import { buildExtensions } from './editor/extensions';
+import { findMatches } from './editor/findReplace';
+import { applySettings, normalizeSettings, type Settings } from './settings';
+import { Bubble } from './ui/bubble';
+import { h, icon, isMod } from './ui/dom';
+import { FindBar } from './ui/findbar';
+import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
+import { openSettings } from './ui/settingsPanel';
+import { Sidebar } from './ui/sidebar';
+import { WELCOME } from './welcome';
+
+const SAVE_DELAY = 500;
+
+interface OpenNote {
+  path: string;
+  saved: string; // markdown last written to / read from disk
+}
+
+type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
+
+interface Command {
+  id: string;
+  label: string;
+  keys?: string;
+  group?: string;
+  keywords?: string;
+  run: () => void;
+}
+
+export class App {
+  settings!: Settings;
+  editor!: Editor;
+  private sidebar!: Sidebar;
+  private findbar!: FindBar;
+  private bubble!: Bubble;
+  private titleInput!: HTMLInputElement;
+  private crumbs!: HTMLElement;
+  private saveStateEl!: HTMLElement;
+  private wordsEl!: HTMLElement;
+  private mainEl!: HTMLElement;
+  private tree: Entry[] = [];
+  private current: OpenNote | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private settingsTimer: ReturnType<typeof setTimeout> | undefined;
+  private saving: Promise<void> = Promise.resolve();
+  private notesDir = '';
+
+  constructor(private backend: Backend, private root: HTMLElement) {}
+
+  async start() {
+    this.settings = normalizeSettings(await this.backend.loadSettings().catch(() => ({})));
+    applySettings(this.settings);
+    this.notesDir = await this.backend.notesDir();
+    this.buildDom();
+    this.bindKeys();
+    await this.refreshTree();
+    if (!this.allNotes().length && this.backend.kind === 'tauri') {
+      await this.backend.writeNote('Welcome.md', WELCOME);
+      await this.refreshTree();
+    }
+    const notes = this.allNotes();
+    const first = notes.find((n) => n.path === this.settings.lastOpened) ?? [...notes].sort((a, b) => b.modified - a.modified)[0];
+    if (first) await this.open(first.path);
+    else this.showEmpty();
+    addEventListener('focus', () => this.onWindowFocus());
+    addEventListener('beforeunload', () => void this.flush());
+    document.addEventListener('visibilitychange', () => document.hidden && void this.flush());
+  }
+
+  // ---------- DOM ----------
+
+  private buildDom() {
+    this.sidebar = new Sidebar(
+      {
+        open: (p, q) => void this.open(p, q),
+        newNote: (f) => void this.newNote(f),
+        newFolder: (f) => void this.newFolder(f),
+        rename: (p) => void this.renameEntry(p),
+        trash: (p) => void this.trashEntry(p),
+        move: (p, f) => void this.move(p, f),
+        search: async (q) => {
+          await this.flush();
+          return this.backend.search(q);
+        },
+        toggleFolder: () => this.updateSettings({ expandedFolders: this.sidebar.expandedFolders() }),
+        openSettings: () => this.openSettings(),
+        openPalette: () => this.openCommandPalette(),
+      },
+      this.settings.expandedFolders,
+    );
+    this.sidebar.setFooter(this.notesDir);
+    this.sidebar.el.append(this.resizeHandle());
+
+    this.titleInput = h('input', {
+      class: 'title-input',
+      type: 'text',
+      placeholder: 'Untitled',
+      spellcheck: 'false',
+      'aria-label': 'Note title',
+    });
+    this.titleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.focusEditorStart();
+      } else if (e.key === 'Escape') {
+        this.titleInput.value = this.current ? stripExt(basename(this.current.path)) : '';
+        this.focusEditorStart();
+      }
+    });
+    this.titleInput.addEventListener('blur', () => void this.commitTitle());
+
+    const editorEl = h('div', { class: 'editor' });
+    this.crumbs = h('div', { class: 'crumbs' });
+    this.saveStateEl = h('span', { class: 'save-state' });
+    this.wordsEl = h('button', { title: 'Word count (Ctrl+Shift+C)', onclick: () => this.showWordCount() });
+    this.findbar = new FindBar(() => this.editor);
+    this.bubble = new Bubble(() => this.editor, () => void this.editLink());
+
+    const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, this.titleInput, editorEl));
+    scroller.addEventListener('scroll', () => this.bubble.update(), { passive: true });
+    scroller.addEventListener('mousedown', (e) => {
+      // Clicking the empty area below the text focuses the end of the note.
+      if (e.target === scroller || (e.target as HTMLElement).classList.contains('page')) {
+        e.preventDefault();
+        this.editor.commands.focus('end');
+      }
+    });
+
+    this.mainEl = h(
+      'main',
+      { class: 'main' },
+      h(
+        'div',
+        { class: 'topbar' },
+        h(
+          'button',
+          { class: 'icon-btn', title: 'Toggle sidebar (Ctrl+Shift+F)', 'aria-label': 'Toggle sidebar', onclick: () => this.toggleSidebar() },
+          icon('sidebar'),
+        ),
+        this.crumbs,
+        this.saveStateEl,
+      ),
+      this.findbar.el,
+      scroller,
+      h('footer', { class: 'statusbar' }, this.wordsEl),
+    );
+    this.root.append(this.sidebar.el, this.mainEl);
+    document.body.append(this.bubble.el);
+
+    this.editor = new Editor({
+      element: editorEl,
+      extensions: buildExtensions({ smartPunctuation: () => this.settings.smartTyping }),
+      contentType: 'markdown',
+      content: '',
+      editorProps: { attributes: { spellcheck: String(this.settings.spellcheck), 'aria-label': 'Note' } },
+      onUpdate: () => this.onEdit(),
+      onSelectionUpdate: () => this.bubble.update(),
+      onBlur: () => {
+        setTimeout(() => !this.bubble.el.matches(':hover') && this.bubble.hide());
+        void this.flush();
+      },
+    });
+    this.editor.view.dom.addEventListener('keydown', (e) => {
+      // Backspace at the very start of the note goes back to the title, like Docs' title field.
+      if ((e.key === 'Backspace' || e.key === 'ArrowUp') && this.editor.state.selection.empty && this.editor.state.selection.from <= 1) {
+        if (e.key === 'Backspace' && this.editor.state.doc.firstChild?.textContent) return;
+        e.preventDefault();
+        this.titleInput.focus();
+        this.titleInput.setSelectionRange(this.titleInput.value.length, this.titleInput.value.length);
+      }
+    });
+  }
+
+  /** Focus synchronously: TipTap's focus() defers a frame, which loses fast keystrokes. */
+  private focusEditorStart() {
+    this.editor.view.focus();
+    this.editor.commands.setTextSelection(1);
+  }
+
+  private resizeHandle() {
+    const handle = h('div', { class: 'sidebar-resize', title: 'Drag to resize' });
+    handle.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const move = (ev: MouseEvent) => {
+        const width = Math.min(520, Math.max(180, ev.clientX));
+        document.documentElement.style.setProperty('--sidebar-width', `${width}px`);
+        this.settings.sidebarWidth = width;
+      };
+      const up = () => {
+        removeEventListener('mousemove', move);
+        removeEventListener('mouseup', up);
+        this.updateSettings({ sidebarWidth: this.settings.sidebarWidth });
+      };
+      addEventListener('mousemove', move);
+      addEventListener('mouseup', up);
+    });
+    return handle;
+  }
+
+  // ---------- Notes ----------
+
+  private allNotes(entries = this.tree): Entry[] {
+    return entries.flatMap((e) => (e.isDir ? this.allNotes(e.children ?? []) : [e]));
+  }
+
+  private siblings(folder: string): Set<string> {
+    let list = this.tree;
+    if (folder) {
+      for (const part of folder.split('/')) list = list.find((e) => e.isDir && e.name === part)?.children ?? [];
+    }
+    return new Set(list.map((e) => e.name.toLowerCase()));
+  }
+
+  async refreshTree() {
+    this.tree = await this.backend.listTree();
+    this.sidebar.setTree(this.tree);
+  }
+
+  async open(path: string, focusText?: string) {
+    await this.flush();
+    let text: string;
+    try {
+      text = await this.backend.readNote(path);
+    } catch (err) {
+      toast(`Couldn't open ${stripExt(basename(path))}: ${err}`);
+      await this.refreshTree();
+      return;
+    }
+    this.mainEl.classList.remove('no-note');
+    this.editor.setEditable(true);
+    this.loadIntoEditor(text);
+    this.current = { path, saved: this.editor.getMarkdown() };
+    this.titleInput.value = stripExt(basename(path));
+    this.crumbs.textContent = dirname(path).split('/').filter(Boolean).join(' / ');
+    this.sidebar.setActive(path);
+    this.setSaveState('saved');
+    this.updateWords();
+    this.findbar.refresh();
+    if (this.settings.lastOpened !== path) this.updateSettings({ lastOpened: path });
+
+    if (focusText) {
+      const m = findMatches(this.editor.state.doc, focusText)[0];
+      if (m) {
+        this.editor.view.dispatch(this.editor.state.tr.setSelection(TextSelection.create(this.editor.state.doc, m.from, m.to)).scrollIntoView());
+      }
+      this.editor.commands.focus();
+    } else if (!text.trim()) {
+      this.titleInput.focus();
+      this.titleInput.select();
+    } else {
+      this.focusEditorStart();
+    }
+  }
+
+  /** Replace the document without polluting undo history with the previous note. */
+  private loadIntoEditor(markdown: string) {
+    this.editor.commands.setContent(markdown, { contentType: 'markdown', emitUpdate: false });
+    const state = EditorState.create({ doc: this.editor.state.doc, plugins: this.editor.state.plugins });
+    this.editor.view.updateState(state);
+    (this.editor.view.dom.parentElement?.closest('.scroller') as HTMLElement | null)?.scrollTo(0, 0);
+  }
+
+  private showEmpty() {
+    this.current = null;
+    this.mainEl.classList.add('no-note');
+    this.loadIntoEditor('');
+    this.editor.setEditable(false);
+    this.titleInput.value = '';
+    this.crumbs.textContent = 'No note open. Press Ctrl+N to start one.';
+    this.setSaveState('saved');
+    this.saveStateEl.textContent = '';
+    this.sidebar.setActive('');
+    this.updateWords();
+  }
+
+  private onEdit() {
+    if (!this.current) return;
+    this.setSaveState('dirty');
+    this.updateWords();
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => void this.flush(), SAVE_DELAY);
+  }
+
+  /** Save the open note now if it has unsaved changes. Safe to call often. */
+  flush(): Promise<void> {
+    clearTimeout(this.saveTimer);
+    this.saving = this.saving.then(async () => {
+      const note = this.current;
+      if (!note) return;
+      const md = this.editor.getMarkdown();
+      if (md === note.saved) {
+        if (this.current === note) this.setSaveState('saved');
+        return;
+      }
+      this.setSaveState('saving');
+      try {
+        await this.backend.writeNote(note.path, md);
+        note.saved = md;
+        if (this.current === note) this.setSaveState(this.editor.getMarkdown() === md ? 'saved' : 'dirty');
+      } catch (err) {
+        this.setSaveState('error', String(err));
+      }
+    });
+    return this.saving;
+  }
+
+  private setSaveState(state: SaveState, detail = '') {
+    const text = { saved: 'Saved', dirty: 'Edited', saving: 'Saving…', error: 'Not saved!' }[state];
+    this.saveStateEl.textContent = text;
+    this.saveStateEl.className = `save-state ${state}`;
+    this.saveStateEl.title = detail || (state === 'saved' ? 'All changes saved to disk' : '');
+  }
+
+  private updateWords() {
+    const words = this.current ? this.editor.storage.characterCount.words() : 0;
+    this.wordsEl.textContent = `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`;
+  }
+
+  private async onWindowFocus() {
+    // Pick up changes made outside TypePad (sync, another editor).
+    await this.refreshTree();
+    const note = this.current;
+    if (!note) return;
+    if (!this.allNotes().some((n) => n.path === note.path)) return;
+    const onDisk = await this.backend.readNote(note.path).catch(() => null);
+    if (onDisk === null || this.current !== note) return;
+    const dirty = this.editor.getMarkdown() !== note.saved;
+    if (!dirty && onDisk !== note.saved) {
+      const { from } = this.editor.state.selection;
+      this.loadIntoEditor(onDisk);
+      note.saved = this.editor.getMarkdown();
+      const pos = Math.min(from, this.editor.state.doc.content.size - 1);
+      this.editor.commands.setTextSelection(Math.max(1, pos));
+      this.updateWords();
+      toast('Reloaded: this note changed on disk');
+    }
+  }
+
+  async newNote(folder = this.sidebar.activeFolder()) {
+    await this.flush();
+    const name = uniqueName('Untitled', '.md', this.siblings(folder));
+    const path = join(folder, name);
+    await this.backend.writeNote(path, '');
+    await this.refreshTree();
+    await this.open(path);
+    this.titleInput.focus();
+    this.titleInput.select();
+  }
+
+  async newFolder(parent = this.sidebar.activeFolder()) {
+    const name = await promptText(parent ? `New folder in ${parent}` : 'New folder', '', { placeholder: 'Folder name', okLabel: 'Create' });
+    if (!name) return;
+    const safe = slugTitle(name);
+    if (this.siblings(parent).has(safe.toLowerCase())) return toast(`“${safe}” already exists`);
+    const path = join(parent, safe);
+    await this.backend.createFolder(path);
+    await this.refreshTree();
+    this.sidebar.toggle(path, true);
+  }
+
+  /** Rename the open note from the title field. */
+  private async commitTitle() {
+    const note = this.current;
+    if (!note) return;
+    const oldName = basename(note.path);
+    const ext = oldName.match(/\.[^.]+$/)?.[0] ?? '.md';
+    const wanted = slugTitle(this.titleInput.value);
+    if (wanted === stripExt(oldName)) return;
+    const folder = dirname(note.path);
+    const taken = this.siblings(folder);
+    taken.delete(oldName.toLowerCase());
+    const newName = uniqueName(wanted, ext, taken);
+    await this.renamePath(note.path, join(folder, newName));
+  }
+
+  async renameEntry(path: string) {
+    const entryName = basename(path);
+    const isNote = /\.(md|markdown|txt)$/i.test(entryName);
+    const ext = isNote ? entryName.match(/\.[^.]+$/)![0] : '';
+    const name = await promptText('Rename', isNote ? stripExt(entryName) : entryName, { okLabel: 'Rename' });
+    if (!name) return;
+    const target = join(dirname(path), slugTitle(name) + ext);
+    if (target !== path && this.siblings(dirname(path)).has(basename(target).toLowerCase()) && target.toLowerCase() !== path.toLowerCase()) {
+      return toast(`“${basename(target)}” already exists`);
+    }
+    await this.renamePath(path, target);
+  }
+
+  private async renamePath(from: string, to: string) {
+    if (from === to) return;
+    await this.flush();
+    try {
+      await this.backend.rename(from, to);
+    } catch (err) {
+      toast(String(err));
+      if (this.current) this.titleInput.value = stripExt(basename(this.current.path));
+      return;
+    }
+    if (this.current && (this.current.path === from || this.current.path.startsWith(from + '/'))) {
+      this.current.path = to + this.current.path.slice(from.length);
+      this.titleInput.value = stripExt(basename(this.current.path));
+      this.crumbs.textContent = dirname(this.current.path).split('/').filter(Boolean).join(' / ');
+      this.updateSettings({ lastOpened: this.current.path });
+    }
+    await this.refreshTree();
+    if (this.current) this.sidebar.setActive(this.current.path);
+  }
+
+  async move(from: string, folder: string) {
+    const target = join(folder, basename(from));
+    if (this.siblings(folder).has(basename(from).toLowerCase())) return toast(`“${basename(from)}” already exists there`);
+    await this.renamePath(from, target);
+    if (folder) this.sidebar.toggle(folder, true);
+  }
+
+  async trashEntry(path: string) {
+    await this.flush();
+    await this.backend.trash(path);
+    const affected = this.current && (this.current.path === path || this.current.path.startsWith(path + '/'));
+    await this.refreshTree();
+    if (affected) {
+      this.current = null;
+      const next = [...this.allNotes()].sort((a, b) => b.modified - a.modified)[0];
+      if (next) await this.open(next.path);
+      else this.showEmpty();
+    }
+    toast(`Moved “${stripExt(basename(path))}” to trash (.trash in your notes folder)`);
+  }
+
+  // ---------- Formatting helpers ----------
+
+  async editLink() {
+    const ed = this.editor;
+    const existing = ed.getAttributes('link').href as string | undefined;
+    const { empty } = ed.state.selection;
+    const url = await promptText(existing ? 'Edit link' : 'Insert link', existing ?? '', { placeholder: 'https://…', okLabel: 'Apply' });
+    if (url === null) return ed.commands.focus();
+    if (!url) return ed.chain().focus().extendMarkRange('link').unsetLink().run();
+    const href = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+    if (empty && !existing) {
+      ed.chain().focus().insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href } }] }).run();
+    } else {
+      ed.chain().focus().extendMarkRange('link').setLink({ href }).run();
+    }
+  }
+
+  showWordCount() {
+    const cc = this.editor.storage.characterCount;
+    const { from, to, empty } = this.editor.state.selection;
+    const text = this.editor.state.doc.textBetween(0, this.editor.state.doc.content.size, '\n', ' ');
+    const words = cc.words();
+    const rows: [string, string][] = [
+      ['Words', words.toLocaleString()],
+      ['Characters', cc.characters().toLocaleString()],
+      ['Characters excluding spaces', text.replace(/\s/g, '').length.toLocaleString()],
+      ['Reading time', `${Math.max(1, Math.round(words / 230))} min`],
+    ];
+    if (!empty) {
+      const sel = this.editor.state.doc.textBetween(from, to, ' ', ' ');
+      rows.unshift(['Selected words', String(sel.split(/\s+/).filter(Boolean).length)]);
+    }
+    showInfo('Word count', h('div', { class: 'stats' }, ...rows.flatMap(([k, v]) => [h('span', {}, k), h('span', {}, v)])));
+  }
+
+  // ---------- Settings ----------
+
+  updateSettings(patch: Partial<Settings>) {
+    this.settings = { ...this.settings, ...patch };
+    applySettings(this.settings);
+    if ('spellcheck' in patch) this.editor.view.dom.setAttribute('spellcheck', String(this.settings.spellcheck));
+    clearTimeout(this.settingsTimer);
+    this.settingsTimer = setTimeout(() => {
+      void this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
+    }, 300);
+  }
+
+  openSettings() {
+    openSettings({
+      settings: this.settings,
+      notesDir: this.notesDir,
+      canPickFolder: this.backend.kind === 'tauri',
+      update: (p) => this.updateSettings(p),
+      pickFolder: async () => {
+        const { open } = await import('@tauri-apps/plugin-dialog');
+        const picked = await open({ directory: true, title: 'Choose your notes folder', defaultPath: this.notesDir });
+        if (typeof picked !== 'string') return;
+        await this.flush();
+        clearTimeout(this.settingsTimer);
+        this.settings = { ...this.settings, notesDir: picked, lastOpened: '', expandedFolders: [] };
+        await this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
+        location.reload();
+      },
+    });
+  }
+
+  toggleSidebar() {
+    this.updateSettings({ sidebarOpen: !this.settings.sidebarOpen });
+  }
+
+  private zoom(delta: number) {
+    const fontSize = delta === 0 ? 16 : Math.min(32, Math.max(10, this.settings.fontSize + delta));
+    this.updateSettings({ fontSize });
+    toast(`Text size ${fontSize}px`, undefined, 1200);
+  }
+
+  // ---------- Commands & keys ----------
+
+  commands(): Command[] {
+    const ed = () => this.editor.chain().focus();
+    return [
+      { id: 'new-note', label: 'New note', keys: 'Ctrl+N', group: 'File', run: () => void this.newNote() },
+      { id: 'new-folder', label: 'New folder', group: 'File', run: () => void this.newFolder() },
+      { id: 'open', label: 'Open note…', keys: 'Ctrl+O', group: 'File', keywords: 'switch go to file', run: () => this.openQuickSwitcher() },
+      { id: 'rename', label: 'Rename note', group: 'File', run: () => this.current && void this.renameEntry(this.current.path) },
+      { id: 'trash', label: 'Move note to trash', group: 'File', keywords: 'delete remove', run: () => this.current && void this.trashEntry(this.current.path) },
+      { id: 'search', label: 'Search all notes', keys: 'Ctrl+Shift+S', group: 'File', run: () => this.focusSearch() },
+      { id: 'find', label: 'Find in note', keys: 'Ctrl+F', group: 'Edit', run: () => this.findbar.open(false) },
+      { id: 'replace', label: 'Find and replace', keys: 'Ctrl+H', group: 'Edit', run: () => this.findbar.open(true) },
+      { id: 'undo', label: 'Undo', keys: 'Ctrl+Z', group: 'Edit', run: () => ed().undo().run() },
+      { id: 'redo', label: 'Redo', keys: 'Ctrl+Y', group: 'Edit', run: () => ed().redo().run() },
+      { id: 'bold', label: 'Bold', keys: 'Ctrl+B', group: 'Format', run: () => ed().toggleBold().run() },
+      { id: 'italic', label: 'Italic', keys: 'Ctrl+I', group: 'Format', run: () => ed().toggleItalic().run() },
+      { id: 'underline', label: 'Underline', keys: 'Ctrl+U', group: 'Format', run: () => ed().toggleUnderline().run() },
+      { id: 'strike', label: 'Strikethrough', keys: 'Alt+Shift+5', group: 'Format', run: () => ed().toggleStrike().run() },
+      { id: 'code', label: 'Inline code', group: 'Format', run: () => ed().toggleCode().run() },
+      { id: 'link', label: 'Insert link', keys: 'Ctrl+K', group: 'Format', run: () => void this.editLink() },
+      { id: 'clear', label: 'Clear formatting', keys: 'Ctrl+\\', group: 'Format', run: () => ed().unsetAllMarks().clearNodes().run() },
+      { id: 'p', label: 'Normal text', keys: 'Ctrl+Alt+0', group: 'Format', run: () => ed().setParagraph().run() },
+      ...[1, 2, 3].map((level) => ({
+        id: `h${level}`,
+        label: `Heading ${level}`,
+        keys: `Ctrl+Alt+${level}`,
+        group: 'Format',
+        run: () => ed().toggleHeading({ level: level as 1 | 2 | 3 }).run(),
+      })),
+      { id: 'bullets', label: 'Bulleted list', keys: 'Ctrl+Shift+8', group: 'Format', run: () => ed().toggleBulletList().run() },
+      { id: 'numbers', label: 'Numbered list', keys: 'Ctrl+Shift+7', group: 'Format', run: () => ed().toggleOrderedList().run() },
+      { id: 'checklist', label: 'Checklist', keys: 'Ctrl+Shift+9', group: 'Format', keywords: 'todo task checkbox', run: () => ed().toggleTaskList().run() },
+      { id: 'quote', label: 'Quote', keys: 'Ctrl+Shift+B', group: 'Format', keywords: 'blockquote', run: () => ed().toggleBlockquote().run() },
+      { id: 'codeblock', label: 'Code block', keys: 'Ctrl+Alt+C', group: 'Format', run: () => ed().toggleCodeBlock().run() },
+      { id: 'hr', label: 'Horizontal line', group: 'Insert', keywords: 'divider rule', run: () => ed().setHorizontalRule().run() },
+      { id: 'words', label: 'Word count', keys: 'Ctrl+Shift+C', group: 'Tools', run: () => this.showWordCount() },
+      { id: 'sidebar', label: 'Toggle sidebar', keys: 'Ctrl+Shift+F', group: 'View', keywords: 'focus mode hide files', run: () => this.toggleSidebar() },
+      { id: 'zoom-in', label: 'Bigger text', keys: 'Ctrl+=', group: 'View', run: () => this.zoom(1) },
+      { id: 'zoom-out', label: 'Smaller text', keys: 'Ctrl+-', group: 'View', run: () => this.zoom(-1) },
+      { id: 'zoom-reset', label: 'Reset text size', keys: 'Ctrl+0', group: 'View', run: () => this.zoom(0) },
+      { id: 'theme-dark', label: 'Theme: Dark', group: 'View', run: () => this.updateSettings({ theme: 'dark' }) },
+      { id: 'theme-mint', label: 'Theme: Mint', group: 'View', run: () => this.updateSettings({ theme: 'mint' }) },
+      { id: 'theme-light', label: 'Theme: Light', group: 'View', run: () => this.updateSettings({ theme: 'light' }) },
+      { id: 'spell', label: 'Toggle spellcheck', group: 'Tools', run: () => this.updateSettings({ spellcheck: !this.settings.spellcheck }) },
+      { id: 'settings', label: 'Settings', keys: 'Ctrl+,', group: 'App', keywords: 'preferences font', run: () => this.openSettings() },
+      { id: 'shortcuts', label: 'Keyboard shortcuts', keys: 'Ctrl+/', group: 'App', keywords: 'help keys', run: () => this.showShortcuts() },
+    ];
+  }
+
+  openCommandPalette() {
+    const items: PaletteItem[] = this.commands().map((c) => ({ label: c.label, hint: c.keys, group: c.group, keywords: c.keywords, run: c.run }));
+    openPalette(items, 'Type a command…');
+  }
+
+  openQuickSwitcher() {
+    const notes = [...this.allNotes()].sort((a, b) => b.modified - a.modified);
+    openPalette(
+      notes.map((n) => ({ label: stripExt(n.name), hint: dirname(n.path), keywords: n.path, run: () => void this.open(n.path) })),
+      'Open a note…',
+    );
+  }
+
+  showShortcuts() {
+    const rows = this.commands().filter((c) => c.keys);
+    rows.push(
+      { id: 'x1', label: 'Command palette', keys: 'Ctrl+Shift+P or Alt+/', run: () => {} },
+      { id: 'x2', label: 'Indent / outdent list', keys: 'Tab / Shift+Tab', run: () => {} },
+    );
+    showInfo('Keyboard shortcuts', h('div', { class: 'stats' }, ...rows.flatMap((c) => [h('span', {}, c.label), h('span', {}, h('kbd', {}, c.keys!))])));
+  }
+
+  private focusSearch() {
+    if (!this.settings.sidebarOpen) this.toggleSidebar();
+    this.sidebar.focusSearch();
+  }
+
+  private bindKeys() {
+    addEventListener(
+      'keydown',
+      (e) => {
+        const key = e.key.toLowerCase();
+        const mod = isMod(e);
+        let run: (() => void) | null = null;
+        if (mod && e.shiftKey && key === 'p') run = () => this.openCommandPalette();
+        else if (e.altKey && !mod && key === '/') run = () => this.openCommandPalette();
+        else if (hasOverlay()) return; // let dialogs handle their own keys
+        else if (mod && !e.shiftKey && !e.altKey) {
+          run = (
+            {
+              n: () => void this.newNote(),
+              o: () => this.openQuickSwitcher(),
+              p: () => this.openQuickSwitcher(),
+              s: () => void this.flush().then(() => toast('Saved', undefined, 1000)),
+              f: () => this.findbar.open(false),
+              h: () => this.findbar.open(true),
+              k: () => void this.editLink(),
+              ',': () => this.openSettings(),
+              '/': () => this.showShortcuts(),
+              '=': () => this.zoom(1),
+              '+': () => this.zoom(1),
+              '-': () => this.zoom(-1),
+              '0': () => this.zoom(0),
+            } as Record<string, () => void>
+          )[key] ?? null;
+        } else if (mod && e.shiftKey && !e.altKey) {
+          run = (
+            {
+              f: () => this.toggleSidebar(),
+              s: () => this.focusSearch(),
+              c: () => this.showWordCount(),
+              b: () => this.editor.chain().focus().toggleBlockquote().run(),
+              '+': () => this.zoom(1),
+            } as Record<string, () => void>
+          )[key] ?? null;
+        } else if (key === 'escape' && this.findbar.isOpen) {
+          run = () => this.findbar.close();
+        }
+        if (run) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeOverlay();
+          run();
+        }
+      },
+      true,
+    );
+  }
+}

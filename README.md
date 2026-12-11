@@ -1,3 +1,32 @@
 # TypePad
 
-A calm, dark-first writing app for Linux. Work in progress.
+A calm, dark-first writing app for Linux. It mixes the writing comforts of
+Google Docs (smart lists, familiar shortcuts, find & replace, word count) with
+the simplicity of a plain text editor. Notes are ordinary Markdown files in
+one folder, so they are never locked in.
+
+## Install on Linux Mint
+1. Open the latest **Build .deb** run under the repo's *Actions* tab and
+   download the `typepad-linux` artifact (or grab a `.deb` from *Releases*).
+2. Unzip it and double-click the `.deb`, or run
+   `sudo apt install ./TypePad_*.deb`.
+3. Start TypePad from the menu. Notes live in `~/Documents/TypePad` (change it
+   in Settings with Ctrl+,).
+
+## Everyday keys
+| Do this | Press |
+| --- | --- |
+| New note / open a note | Ctrl+N / Ctrl+O |
+| Command palette | Ctrl+Shift+P or Alt+/ |
+| Bold, italic, underline | Ctrl+B, Ctrl+I, Ctrl+U |
+| Bullets, numbers, checklist | Ctrl+Shift+8, 7, 9 (or type `- `, `1. `, `[] `) |
+| Headings | Ctrl+Alt+1..3 (or type `# `) |
+| Link | Ctrl+K |
+| Find / replace | Ctrl+F / Ctrl+H |
+| Search all notes | Ctrl+Shift+S |
+| Hide sidebar | Ctrl+Shift+F |
+| Word count | Ctrl+Shift+C |
+| All shortcuts | Ctrl+/ |
+
+## Develop
+See `CLAUDE.md` for architecture and commands.

@@ -1,0 +1,76 @@
+export type ThemeName = 'dark' | 'mint' | 'light';
+
+export interface Settings {
+  theme: ThemeName;
+  fontFamily: string;
+  fontSize: number; // px
+  lineWidth: 'narrow' | 'medium' | 'wide' | 'full';
+  lineHeight: number;
+  spellcheck: boolean;
+  smartTyping: boolean;
+  sidebarOpen: boolean;
+  sidebarWidth: number;
+  notesDir: string; // empty = default (~/Documents/TypePad)
+  lastOpened: string;
+  expandedFolders: string[];
+}
+
+export const FONT_CHOICES: { label: string; value: string }[] = [
+  { label: 'DejaVu Sans Mono', value: '"DejaVu Sans Mono", monospace' },
+  { label: 'DejaVu Sans', value: '"DejaVu Sans", sans-serif' },
+  { label: 'DejaVu Serif', value: '"DejaVu Serif", serif' },
+  { label: 'Ubuntu', value: 'Ubuntu, "DejaVu Sans", sans-serif' },
+  { label: 'Noto Sans', value: '"Noto Sans", "DejaVu Sans", sans-serif' },
+  { label: 'Noto Serif', value: '"Noto Serif", "DejaVu Serif", serif' },
+  { label: 'Liberation Mono', value: '"Liberation Mono", monospace' },
+  { label: 'System UI', value: 'system-ui, sans-serif' },
+];
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'dark',
+  fontFamily: FONT_CHOICES[0].value,
+  fontSize: 16,
+  lineWidth: 'medium',
+  lineHeight: 1.7,
+  spellcheck: true,
+  smartTyping: true,
+  sidebarOpen: true,
+  sidebarWidth: 260,
+  notesDir: '',
+  lastOpened: '',
+  expandedFolders: [],
+};
+
+const WIDTHS: Record<Settings['lineWidth'], string> = {
+  narrow: '600px',
+  medium: '760px',
+  wide: '960px',
+  full: '100%',
+};
+
+/** Merge stored values over defaults, ignoring anything of the wrong type. */
+export function normalizeSettings(raw: Record<string, unknown>): Settings {
+  const out: Settings = { ...DEFAULT_SETTINGS, expandedFolders: [] };
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+    const v = raw[key];
+    const def = DEFAULT_SETTINGS[key];
+    if (v === undefined) continue;
+    if (Array.isArray(def) ? Array.isArray(v) : typeof v === typeof def) {
+      (out as unknown as Record<string, unknown>)[key] = v;
+    }
+  }
+  out.fontSize = Math.min(32, Math.max(10, Math.round(out.fontSize)));
+  if (!['dark', 'mint', 'light'].includes(out.theme)) out.theme = 'dark';
+  if (!(out.lineWidth in WIDTHS)) out.lineWidth = 'medium';
+  return out;
+}
+
+export function applySettings(s: Settings, root: HTMLElement = document.documentElement) {
+  root.dataset.theme = s.theme;
+  root.style.setProperty('--editor-font', s.fontFamily);
+  root.style.setProperty('--editor-size', `${s.fontSize}px`);
+  root.style.setProperty('--editor-width', WIDTHS[s.lineWidth]);
+  root.style.setProperty('--editor-line', String(s.lineHeight));
+  root.style.setProperty('--sidebar-width', `${s.sidebarWidth}px`);
+  root.classList.toggle('sidebar-hidden', !s.sidebarOpen);
+}

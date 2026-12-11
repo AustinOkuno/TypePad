@@ -1,0 +1,144 @@
+import type { Backend, Entry, SearchHit } from './types';
+import { basename, dirname } from './paths';
+import { WELCOME } from '../welcome';
+
+const KEY = 'typepad.memory.v1';
+
+interface Store {
+  files: Record<string, { content: string; modified: number }>;
+  dirs: string[];
+  settings: Record<string, unknown>;
+}
+
+
+function seed(): Store {
+  const now = Date.now();
+  return {
+    files: {
+      'Welcome.md': { content: WELCOME, modified: now },
+      'Ideas/App ideas.md': { content: '# App ideas\n\n- A notes app that stays out of the way\n', modified: now - 60_000 },
+    },
+    dirs: ['Ideas'],
+    settings: {},
+  };
+}
+
+export class MemoryBackend implements Backend {
+  readonly kind = 'memory' as const;
+  private store: Store;
+
+  constructor(private persist = typeof localStorage !== 'undefined') {
+    let loaded: Store | null = null;
+    if (persist) {
+      try {
+        loaded = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+      } catch {
+        loaded = null;
+      }
+    }
+    this.store = loaded ?? seed();
+  }
+
+  private save() {
+    if (this.persist) localStorage.setItem(KEY, JSON.stringify(this.store));
+  }
+
+  private exists(path: string) {
+    return path in this.store.files || this.store.dirs.includes(path);
+  }
+
+  async notesDir() {
+    return '(browser storage)';
+  }
+
+  async listTree(): Promise<Entry[]> {
+    const root: Entry[] = [];
+    const dirNodes = new Map<string, Entry>();
+    const ensureDir = (path: string): Entry[] => {
+      if (!path) return root;
+      let node = dirNodes.get(path);
+      if (!node) {
+        node = { name: basename(path), path, isDir: true, modified: 0, children: [] };
+        dirNodes.set(path, node);
+        ensureDir(dirname(path)).push(node);
+      }
+      return node.children!;
+    };
+    for (const d of this.store.dirs) if (!d.startsWith('.trash')) ensureDir(d);
+    for (const [path, f] of Object.entries(this.store.files)) {
+      if (path.startsWith('.trash/')) continue;
+      ensureDir(dirname(path)).push({ name: basename(path), path, isDir: false, modified: f.modified });
+    }
+    return root;
+  }
+
+  async readNote(path: string) {
+    const f = this.store.files[path];
+    if (!f) throw new Error(`Not found: ${path}`);
+    return f.content;
+  }
+
+  async writeNote(path: string, content: string) {
+    const parent = dirname(path);
+    if (parent && !this.store.dirs.includes(parent)) await this.createFolder(parent);
+    this.store.files[path] = { content, modified: Date.now() };
+    this.save();
+  }
+
+  async createFolder(path: string) {
+    const parts = path.split('/');
+    for (let i = 1; i <= parts.length; i++) {
+      const p = parts.slice(0, i).join('/');
+      if (!this.store.dirs.includes(p)) this.store.dirs.push(p);
+    }
+    this.save();
+  }
+
+  async rename(from: string, to: string) {
+    if (from === to) return;
+    if (this.exists(to)) throw new Error(`Already exists: ${to}`);
+    if (this.store.files[from]) {
+      this.store.files[to] = this.store.files[from];
+      delete this.store.files[from];
+    } else {
+      this.store.dirs = this.store.dirs.map((d) => (d === from || d.startsWith(from + '/') ? to + d.slice(from.length) : d));
+      for (const p of Object.keys(this.store.files)) {
+        if (p.startsWith(from + '/')) {
+          this.store.files[to + p.slice(from.length)] = this.store.files[p];
+          delete this.store.files[p];
+        }
+      }
+    }
+    this.save();
+  }
+
+  async trash(path: string) {
+    let target = `.trash/${basename(path)}`;
+    for (let n = 2; this.exists(target); n++) target = `.trash/${n} ${basename(path)}`;
+    if (!this.store.dirs.includes('.trash')) this.store.dirs.push('.trash');
+    await this.rename(path, target);
+  }
+
+  async search(query: string): Promise<SearchHit[]> {
+    const q = query.toLowerCase();
+    if (!q) return [];
+    const hits: SearchHit[] = [];
+    for (const [path, f] of Object.entries(this.store.files)) {
+      if (path.startsWith('.trash/')) continue;
+      if (basename(path).toLowerCase().includes(q)) hits.push({ path, line: 0, snippet: basename(path) });
+      f.content.split('\n').forEach((line, i) => {
+        if (line.toLowerCase().includes(q)) hits.push({ path, line: i + 1, snippet: line.trim().slice(0, 160) });
+      });
+    }
+    return hits.slice(0, 200);
+  }
+
+  async loadSettings() {
+    return { ...this.store.settings };
+  }
+
+  async saveSettings(settings: Record<string, unknown>) {
+    this.store.settings = { ...settings };
+    this.save();
+  }
+}

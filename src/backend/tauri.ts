@@ -1,0 +1,37 @@
+import { invoke } from '@tauri-apps/api/core';
+import type { Backend, Entry, SearchHit } from './types';
+
+/** Thin wrappers over the Rust commands in src-tauri/src/notes.rs. */
+export class TauriBackend implements Backend {
+  readonly kind = 'tauri' as const;
+  notesDir() {
+    return invoke<string>('notes_dir');
+  }
+  listTree() {
+    return invoke<Entry[]>('list_tree');
+  }
+  readNote(path: string) {
+    return invoke<string>('read_note', { path });
+  }
+  writeNote(path: string, content: string) {
+    return invoke<void>('write_note', { path, content });
+  }
+  createFolder(path: string) {
+    return invoke<void>('create_folder', { path });
+  }
+  rename(from: string, to: string) {
+    return invoke<void>('rename_entry', { from, to });
+  }
+  trash(path: string) {
+    return invoke<void>('trash_entry', { path });
+  }
+  search(query: string) {
+    return invoke<SearchHit[]>('search_notes', { query });
+  }
+  loadSettings() {
+    return invoke<Record<string, unknown>>('load_settings');
+  }
+  saveSettings(settings: Record<string, unknown>) {
+    return invoke<void>('save_settings', { settings });
+  }
+}
