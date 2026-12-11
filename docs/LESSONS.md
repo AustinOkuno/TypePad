@@ -3,6 +3,13 @@
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
 ## 2026-12-11 Polish
+- **Don't reuse a branch after its PR is squash-merged**: catching it up needs a
+  force-push, which the environment blocks. Rule: start each PR on a fresh
+  `claude/<topic>-<timestamp>` branch from the latest `origin/main`.
+- **Parallel threads collide on `extensions.ts`, `app.css` and LESSONS.md.**
+  The conflicts were all "keep both" appends. Rule: merge `origin/main` into
+  the PR branch right before merging, and add new CSS/extension entries at
+  the end of their lists.
 - **Tauri `WebviewWindow::print()` opens the GTK print dialog** with "Print to
   File" (PDF) on Linux; verified headless with `xdotool key ctrl+p` under
   xvfb. Check `@media print` CSS with Playwright `emulateMedia({ media: 'print' })`.
@@ -11,6 +18,27 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 - **A debug Tauri build loads the Vite dev server** (devUrl), so start
   `npx vite --port 1420` before running `target/debug/typepad`. Debug builds
   take ~1 min vs ~6 min for the LTO release build: use them for smoke tests.
+
+## 2026-12-11 Spellcheck + autocorrect
+- **Chose JS spellcheck (nspell + bundled en_US) over WebKitGTK's native one.**
+  Native gives a GTK context menu that ignores the app theme, keeps "learned"
+  words inside enchant, and can't run in the browser build, so none of it is
+  testable in Vitest/Playwright. Rule: prefer features that run in the
+  MemoryBackend browser build; that is where all our tests live.
+- **TipTap v3 input rules insert the typed character first** (`insertText: true`
+  from `handleTextInput`), so `range.to` already includes it. On Enter the
+  character is *not* inserted, and a rule that returns steps swallows the new
+  line. Rule: in a rule that ends on a boundary character, skip `'\n'`.
+- **Backspace undoes any TipTap input rule for free** (`undoInputRule` runs
+  first in the core keymap). Build "undo this auto-change" features as input rules.
+- **`dictionary-en` only exports `index.js`** (which uses `fs`). Import the
+  files with a relative `../../node_modules/dictionary-en/index.dic?raw`
+  dynamic import; works in Vite and Vitest and becomes a lazy chunk.
+- **Hunspell en_US lacks everyday words** like `ok`, `todo`, `url`, so a
+  jotting note looked noisy. Check a list of common informal words against the
+  dictionary and add the missing ones (`EXTRA_WORDS`).
+- **Vitest swallows `console.log` from passing tests here.** To inspect data,
+  write it to a file in /tmp from the test.
 
 ## 2026-12-11 Scaffold
 - **Tauri bundle `category` must be one of its fixed names** ("Office" fails
