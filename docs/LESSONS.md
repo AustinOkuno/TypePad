@@ -2,6 +2,22 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-11 Dictation
+- **The status bar was off-screen** in windows shorter than the note: the
+  `#app` grid's implicit row grew with content. Rule: grid/flex app shells need
+  `minmax(0, 1fr)` rows (or `min-height: 0`); e2e now checks `toBeInViewport()`.
+- **Native deps for Rust**: whisper-rs builds whisper.cpp (needs `cmake`,
+  `libclang-dev`), cpal needs `libasound2-dev`. Add apt packages to both CI
+  and the release workflow in the same PR as the crate.
+- **cpal streams are not `Send`.** Keep the stream on its own thread and talk
+  to it over channels; the Tauri state holds only the handle.
+- **Hugging Face isn't reachable from the cloud sandbox**, so whisper can't be
+  run end to end here. Download logic is tested against a local HTTP server;
+  `cargo test -- --ignored` with `TYPEPAD_WHISPER_MODEL` checks real models.
+- **Browser fakes for hardware features**: the memory backend's dictation is
+  off unless `localStorage['typepad.fakeDictation']` is set, so e2e can script
+  mic/no-mic/download paths and the dev server stays honest.
+
 ## 2026-12-11 Scaffold
 - **Tauri bundle `category` must be one of its fixed names** ("Office" fails
   with "invalid category"; use "Productivity"). The error only appears at the

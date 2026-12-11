@@ -1,6 +1,7 @@
 import type { Backend, Entry, SearchHit } from './types';
 import { basename, dirname } from './paths';
 import { WELCOME } from '../welcome';
+import { FakeDictation } from '../dictation/fake';
 
 const KEY = 'typepad.memory.v1';
 
@@ -25,6 +26,7 @@ function seed(): Store {
 
 export class MemoryBackend implements Backend {
   readonly kind = 'memory' as const;
+  readonly dictation = new FakeDictation();
   private store: Store;
 
   constructor(private persist = typeof localStorage !== 'undefined') {

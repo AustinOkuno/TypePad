@@ -1,3 +1,5 @@
+import type { DictationApi } from '../dictation/api';
+
 /** A file or folder inside the notes folder. Paths are relative, `/`-separated. */
 export interface Entry {
   name: string;
@@ -31,4 +33,6 @@ export interface Backend {
   search(query: string): Promise<SearchHit[]>;
   loadSettings(): Promise<Record<string, unknown>>;
   saveSettings(settings: Record<string, unknown>): Promise<void>;
+  /** Offline speech-to-text. */
+  readonly dictation: DictationApi;
 }

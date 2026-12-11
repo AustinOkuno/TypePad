@@ -2,6 +2,7 @@ import { Editor } from '@tiptap/core';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import type { Backend, Entry } from './backend';
 import { basename, dirname, join, slugTitle, stripExt, uniqueName } from './backend/paths';
+import { DictationController } from './dictation/controller';
 import { buildExtensions } from './editor/extensions';
 import { findMatches } from './editor/findReplace';
 import { applySettings, normalizeSettings, type Settings } from './settings';
@@ -37,6 +38,7 @@ export class App {
   private sidebar!: Sidebar;
   private findbar!: FindBar;
   private bubble!: Bubble;
+  dictation!: DictationController;
   private titleInput!: HTMLInputElement;
   private crumbs!: HTMLElement;
   private saveStateEl!: HTMLElement;
@@ -119,6 +121,7 @@ export class App {
     this.wordsEl = h('button', { title: 'Word count (Ctrl+Shift+C)', onclick: () => this.showWordCount() });
     this.findbar = new FindBar(() => this.editor);
     this.bubble = new Bubble(() => this.editor, () => void this.editLink());
+    this.dictation = new DictationController(this.backend.dictation, () => this.editor);
 
     const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, this.titleInput, editorEl));
     scroller.addEventListener('scroll', () => this.bubble.update(), { passive: true });
@@ -146,7 +149,7 @@ export class App {
       ),
       this.findbar.el,
       scroller,
-      h('footer', { class: 'statusbar' }, this.wordsEl),
+      h('footer', { class: 'statusbar' }, this.dictation.el, this.wordsEl),
     );
     this.root.append(this.sidebar.el, this.mainEl);
     document.body.append(this.bubble.el);
@@ -543,6 +546,7 @@ export class App {
       { id: 'quote', label: 'Quote', keys: 'Ctrl+Shift+B', group: 'Format', keywords: 'blockquote', run: () => ed().toggleBlockquote().run() },
       { id: 'codeblock', label: 'Code block', keys: 'Ctrl+Alt+C', group: 'Format', run: () => ed().toggleCodeBlock().run() },
       { id: 'hr', label: 'Horizontal line', group: 'Insert', keywords: 'divider rule', run: () => ed().setHorizontalRule().run() },
+      { id: 'dictate', label: 'Dictate (speech to text)', keys: 'Ctrl+Shift+D', group: 'Tools', keywords: 'voice typing microphone talk speak', run: () => void this.dictation.toggle() },
       { id: 'words', label: 'Word count', keys: 'Ctrl+Shift+C', group: 'Tools', run: () => this.showWordCount() },
       { id: 'sidebar', label: 'Toggle sidebar', keys: 'Ctrl+Shift+F', group: 'View', keywords: 'focus mode hide files', run: () => this.toggleSidebar() },
       { id: 'zoom-in', label: 'Bigger text', keys: 'Ctrl+=', group: 'View', run: () => this.zoom(1) },
@@ -618,10 +622,13 @@ export class App {
               f: () => this.toggleSidebar(),
               s: () => this.focusSearch(),
               c: () => this.showWordCount(),
+              d: () => void this.dictation.toggle(),
               b: () => this.editor.chain().focus().toggleBlockquote().run(),
               '+': () => this.zoom(1),
             } as Record<string, () => void>
           )[key] ?? null;
+        } else if (key === 'escape' && this.dictation.state === 'listening') {
+          run = () => void this.dictation.cancel();
         } else if (key === 'escape' && this.findbar.isOpen) {
           run = () => this.findbar.close();
         }

@@ -1,3 +1,4 @@
+mod dictation;
 mod notes;
 mod settings;
 
@@ -85,6 +86,7 @@ fn notes_root_from(settings: &Map<String, Value>, default_root: &Path) -> PathBu
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(dictation::Dictation::default())
         .setup(|app| {
             let paths = app.path();
             let settings_file = paths.app_config_dir()?.join("settings.json");
@@ -110,7 +112,13 @@ pub fn run() {
             trash_entry,
             search_notes,
             load_settings,
-            save_settings
+            save_settings,
+            dictation::dictation_status,
+            dictation::dictation_download,
+            dictation::dictation_cancel_download,
+            dictation::dictation_start,
+            dictation::dictation_stop,
+            dictation::dictation_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running TypePad");
