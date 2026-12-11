@@ -29,7 +29,8 @@ update it when Austin toggles.
     (localStorage) lets the whole UI run in a plain browser for tests and screenshots.
   - `src/ui/` sidebar, palette/dialogs/menus, find bar, bubble, settings.
 - `src-tauri/` Rust (Tauri v2). `notes.rs` does all file IO with path validation
-  (`safe_join`); `settings.rs` stores JSON in the app config dir.
+  (`safe_join`); `settings.rs` stores JSON in the app config dir; `sync.rs`
+  runs the system git CLI for sync (`src/sync.ts` decides when; see `docs/SYNC.md`).
 - Markdown in/out via `@tiptap/markdown` (`contentType: 'markdown'`, `editor.getMarkdown()`).
 
 ## Commands

@@ -18,6 +18,24 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   off unless `localStorage['typepad.fakeDictation']` is set, so e2e can script
   mic/no-mic/download paths and the dev server stays honest.
 
+## 2026-12-11 Sync
+- **A disabled button drops focus to `<body>`, so Escape stopped closing the
+  dialog** (overlay keydown listens on the overlay). Rule: in dialogs, guard
+  busy buttons with a flag or `aria-disabled`, never `disabled` on the button
+  that was just clicked.
+- **During `git rebase`, "ours" (stage 2) is the upstream and "theirs"
+  (stage 3) is the local commit.** It's the reverse of merge. Conflict code
+  reads stages with `git ls-files -u` and names them `remote`/`mine`.
+- **Git must not discover a repo above the notes folder** (e.g. a dotfiles
+  repo in `$HOME`). Check `root/.git` directly and set `GIT_CEILING_DIRECTORIES`.
+- **Run git non-interactively from a GUI**: `GIT_TERMINAL_PROMPT=0`,
+  `GIT_EDITOR=true`, `-c commit.gpgsign=false`, stdin null, and a timeout on
+  every call, or a credential prompt hangs sync forever.
+- **Tauri `onCloseRequested` destroys the window after the async handler**
+  and needs `core:window:allow-destroy` in capabilities.
+- **Test sync with real git**: a bare repo in a tempdir plus two folders as
+  two "devices" (see `sync.rs` tests). Fast (~2s) and closer to reality than mocks.
+
 ## 2026-12-11 Spellcheck + autocorrect
 - **Chose JS spellcheck (nspell + bundled en_US) over WebKitGTK's native one.**
   Native gives a GTK context menu that ignores the app theme, keeps "learned"

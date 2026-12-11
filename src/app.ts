@@ -12,6 +12,9 @@ import { FindBar } from './ui/findbar';
 import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
 import { openSettings } from './ui/settingsPanel';
 import { Sidebar } from './ui/sidebar';
+import { SyncController, conflictCopyName, statusDetail, statusLabel, type SyncStatus } from './sync';
+import type { SyncResult } from './backend';
+import { SYNC_HELP, syncSection } from './ui/syncSettings';
 import { SpellSupport } from './spell/spellSupport';
 import { WELCOME } from './welcome';
 
@@ -43,6 +46,8 @@ export class App {
   private titleInput!: HTMLInputElement;
   private crumbs!: HTMLElement;
   private saveStateEl!: HTMLElement;
+  private syncEl!: HTMLButtonElement;
+  sync!: SyncController;
   private wordsEl!: HTMLElement;
   private mainEl!: HTMLElement;
   private tree: Entry[] = [];
@@ -72,6 +77,13 @@ export class App {
     if (first) await this.open(first.path);
     else this.showEmpty();
     addEventListener('focus', () => this.onWindowFocus());
+    this.sync = new SyncController(this.backend, {
+      beforeSync: () => this.flush(),
+      afterSync: (r) => this.afterSync(r),
+      onStatus: (st) => this.showSyncStatus(st),
+    });
+    await this.sync.init(this.settings.syncInterval);
+    if (this.backend.kind === 'tauri') void this.syncOnClose();
     addEventListener('beforeunload', () => void this.flush());
     document.addEventListener('visibilitychange', () => document.hidden && void this.flush());
   }
@@ -148,6 +160,7 @@ export class App {
           icon('sidebar'),
         ),
         this.crumbs,
+        (this.syncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() })),
         this.saveStateEl,
       ),
       this.findbar.el,
@@ -332,6 +345,7 @@ export class App {
   }
 
   private async onWindowFocus() {
+    void this.sync?.run('focus');
     // Pick up changes made outside TypePad (sync, another editor).
     await this.refreshTree();
     const note = this.current;
@@ -477,6 +491,66 @@ export class App {
     showInfo('Word count', h('div', { class: 'stats' }, ...rows.flatMap(([k, v]) => [h('span', {}, k), h('span', {}, v)])));
   }
 
+  // ---------- Sync ----------
+
+  async syncNow() {
+    if (!this.sync.enabled) return this.openSettings();
+    const r = await this.sync.run('manual');
+    if (r) toast(this.sync.status.message || 'Synced', undefined, 1500);
+    else if (this.sync.status.phase !== 'idle') toast(this.sync.status.message);
+  }
+
+  private showSyncStatus(st: SyncStatus) {
+    this.syncEl.textContent = statusLabel(st);
+    this.syncEl.className = `sync-state ${st.phase}`;
+    this.syncEl.title = statusDetail(st, this.sync?.info ?? null);
+  }
+
+  /** Reload what the other device changed. Never drops text typed during the sync. */
+  private async afterSync(r: SyncResult) {
+    if (r.conflicts.length) {
+      toast(`Kept both versions: ${r.conflicts.map((c) => `“${stripExt(basename(c))}”`).join(', ')} has the other device's text`, undefined, 8000);
+    }
+    if (!r.changed.length && !r.conflicts.length) return;
+    await this.refreshTree();
+    const note = this.current;
+    if (!note || !r.changed.includes(note.path)) return;
+    if (!this.allNotes().some((n) => n.path === note.path)) return; // moved away remotely; a save recreates it if edited
+    const onDisk = await this.backend.readNote(note.path).catch(() => null);
+    if (onDisk === null || this.current !== note) return;
+    const mine = this.editor.getMarkdown();
+    if (mine === note.saved) {
+      const { from } = this.editor.state.selection;
+      this.loadIntoEditor(onDisk);
+      note.saved = this.editor.getMarkdown();
+      this.editor.commands.setTextSelection(Math.max(1, Math.min(from, this.editor.state.doc.content.size - 1)));
+      this.updateWords();
+      return;
+    }
+    // Typed while syncing: keep typing here, park the other device's text beside it.
+    const copy = conflictCopyName(note.path, new Date(), this.siblings(dirname(note.path)));
+    await this.backend.writeNote(copy, onDisk);
+    note.saved = onDisk;
+    await this.refreshTree();
+    void this.flush();
+    toast(`Kept both versions: the other device's text is in “${stripExt(basename(copy))}”`, undefined, 8000);
+  }
+
+  /** Close = save + one last sync (capped so closing never hangs). */
+  private async syncOnClose() {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().onCloseRequested(async () => {
+      await this.flush();
+      if (!this.sync.enabled) return;
+      toast('Syncing before closing…');
+      await Promise.race([this.sync.run('quit'), new Promise((r) => setTimeout(r, 10_000))]);
+    });
+  }
+
+  showSyncHelp() {
+    showInfo('Sync', h('div', { class: 'stats sync-help' }, ...SYNC_HELP.flatMap(([k, v]) => [h('span', {}, k), h('span', {}, v)])));
+  }
+
   // ---------- Settings ----------
 
   updateSettings(patch: Partial<Settings>) {
@@ -495,6 +569,18 @@ export class App {
       notesDir: this.notesDir,
       canPickFolder: this.backend.kind === 'tauri',
       update: (p) => this.updateSettings(p),
+      extra: [
+        syncSection({
+          sync: this.sync,
+          interval: this.settings.syncInterval,
+          setInterval: (syncInterval) => {
+            this.updateSettings({ syncInterval });
+            this.sync.setInterval(syncInterval);
+          },
+          syncNow: async () => void (await this.sync.run('manual')),
+          showHelp: () => this.showSyncHelp(),
+        }),
+      ],
       pickFolder: async () => {
         const { open } = await import('@tauri-apps/plugin-dialog');
         const picked = await open({ directory: true, title: 'Choose your notes folder', defaultPath: this.notesDir });
@@ -564,6 +650,8 @@ export class App {
       { id: 'theme-mint', label: 'Theme: Mint', group: 'View', run: () => this.updateSettings({ theme: 'mint' }) },
       { id: 'theme-light', label: 'Theme: Light', group: 'View', run: () => this.updateSettings({ theme: 'light' }) },
       { id: 'spell', label: 'Toggle spellcheck', group: 'Tools', run: () => this.updateSettings({ spellcheck: !this.settings.spellcheck }) },
+      { id: 'sync', label: 'Sync now', keys: 'Ctrl+Alt+S', group: 'File', keywords: 'git push pull devices', run: () => void this.syncNow() },
+      { id: 'sync-help', label: 'Sync help', group: 'App', keywords: 'syncthing git devices', run: () => this.showSyncHelp() },
       { id: 'autocorrect', label: 'Toggle autocorrect', group: 'Tools', keywords: 'typos', run: () => this.updateSettings({ autocorrect: !this.settings.autocorrect }) },
       { id: 'settings', label: 'Settings', keys: 'Ctrl+,', group: 'App', keywords: 'preferences font', run: () => this.openSettings() },
       { id: 'shortcuts', label: 'Keyboard shortcuts', keys: 'Ctrl+/', group: 'App', keywords: 'help keys', run: () => this.showShortcuts() },
@@ -638,6 +726,8 @@ export class App {
           )[key] ?? null;
         } else if (key === 'escape' && this.dictation.state === 'listening') {
           run = () => void this.dictation.cancel();
+        } else if (mod && e.altKey && !e.shiftKey && key === 's') {
+          run = () => void this.syncNow();
         } else if (key === 'escape' && this.findbar.isOpen) {
           run = () => this.findbar.close();
         }
