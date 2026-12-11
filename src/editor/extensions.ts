@@ -1,0 +1,73 @@
+import { Extension, InputRule } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TaskList, TaskItem } from '@tiptap/extension-list';
+import { Placeholder, CharacterCount } from '@tiptap/extensions';
+import { Markdown } from '@tiptap/markdown';
+import { FindReplace } from './findReplace';
+
+/**
+ * Google Docs shortcuts that TipTap does not provide out of the box.
+ * Defaults we inherit from TipTap and keep: Mod-B/I/U, Mod-Shift-7/8/9,
+ * Mod-Alt-0..6, Mod-Z / Mod-Shift-Z / Mod-Y, Tab / Shift-Tab in lists.
+ */
+export const DocsShortcuts = Extension.create({
+  name: 'docsShortcuts',
+  addKeyboardShortcuts() {
+    return {
+      // Docs: Alt+Shift+5 strikethrough
+      'Alt-Shift-5': () => this.editor.commands.toggleStrike(),
+      'Alt-Shift-%': () => this.editor.commands.toggleStrike(),
+      // Docs: Ctrl+\ clear formatting
+      'Mod-\\': () => this.editor.chain().focus().unsetAllMarks().clearNodes().run(),
+      // Docs: Ctrl+Y redo (also Ctrl+Shift+Z via UndoRedo)
+      'Mod-y': () => this.editor.commands.redo(),
+    };
+  },
+});
+
+/** Extra "smart typing" rules beyond TipTap's built-in markdown input rules. */
+export const SmartTyping = Extension.create<{ isEnabled: () => boolean }>({
+  name: 'smartTyping',
+  addOptions() {
+    return { isEnabled: () => true };
+  },
+  addInputRules() {
+    const replace = (find: RegExp, to: string) =>
+      new InputRule({
+        find,
+        handler: ({ state, range }) => {
+          if (!this.options.isEnabled()) return null;
+          state.tr.insertText(to, range.from, range.to);
+        },
+      });
+    return [
+      replace(/--$/, '—'),
+      replace(/->$/, '→'),
+      replace(/<-$/, '←'),
+      replace(/\.\.\.$/, '…'),
+    ];
+  },
+});
+
+export interface ExtensionOptions {
+  placeholder?: string;
+  /** Smart punctuation (em dash, arrows, ellipsis). Markdown shortcuts always work. */
+  smartPunctuation?: () => boolean;
+}
+
+export function buildExtensions(opts: ExtensionOptions = {}) {
+  return [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3, 4, 5, 6] },
+      link: { openOnClick: false, autolink: true, linkOnPaste: true },
+    }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    Placeholder.configure({ placeholder: opts.placeholder ?? 'Start writing…' }),
+    CharacterCount,
+    Markdown.configure({ markedOptions: { gfm: true } }),
+    DocsShortcuts,
+    SmartTyping.configure({ isEnabled: opts.smartPunctuation ?? (() => true) }),
+    FindReplace,
+  ];
+}
