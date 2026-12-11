@@ -218,3 +218,11 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
 .toast { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; box-shadow: var(--shadow); z-index: 40; }
 .toast button { color: var(--accent); margin-left: 10px; }
 .main.no-note .title-input, .main.no-note .ProseMirror { visibility: hidden; }
+
+/* ---------- Spellcheck ---------- */
+.ProseMirror .spell-error {
+  text-decoration: underline wavy var(--spell, #e5534b);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}

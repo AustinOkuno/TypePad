@@ -2,6 +2,27 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-11 Spellcheck + autocorrect
+- **Chose JS spellcheck (nspell + bundled en_US) over WebKitGTK's native one.**
+  Native gives a GTK context menu that ignores the app theme, keeps "learned"
+  words inside enchant, and can't run in the browser build, so none of it is
+  testable in Vitest/Playwright. Rule: prefer features that run in the
+  MemoryBackend browser build; that is where all our tests live.
+- **TipTap v3 input rules insert the typed character first** (`insertText: true`
+  from `handleTextInput`), so `range.to` already includes it. On Enter the
+  character is *not* inserted, and a rule that returns steps swallows the new
+  line. Rule: in a rule that ends on a boundary character, skip `'\n'`.
+- **Backspace undoes any TipTap input rule for free** (`undoInputRule` runs
+  first in the core keymap). Build "undo this auto-change" features as input rules.
+- **`dictionary-en` only exports `index.js`** (which uses `fs`). Import the
+  files with a relative `../../node_modules/dictionary-en/index.dic?raw`
+  dynamic import; works in Vite and Vitest and becomes a lazy chunk.
+- **Hunspell en_US lacks everyday words** like `ok`, `todo`, `url`, so a
+  jotting note looked noisy. Check a list of common informal words against the
+  dictionary and add the missing ones (`EXTRA_WORDS`).
+- **Vitest swallows `console.log` from passing tests here.** To inspect data,
+  write it to a file in /tmp from the test.
+
 ## 2026-12-11 Scaffold
 - **Tauri bundle `category` must be one of its fixed names** ("Office" fails
   with "invalid category"; use "Productivity"). The error only appears at the

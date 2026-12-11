@@ -11,6 +11,7 @@ import { FindBar } from './ui/findbar';
 import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
 import { openSettings } from './ui/settingsPanel';
 import { Sidebar } from './ui/sidebar';
+import { SpellSupport } from './spell/spellSupport';
 import { WELCOME } from './welcome';
 
 const SAVE_DELAY = 500;
@@ -48,6 +49,7 @@ export class App {
   private settingsTimer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> = Promise.resolve();
   private notesDir = '';
+  private spell = new SpellSupport({ settings: () => this.settings, update: (p) => this.updateSettings(p), editor: () => this.editor });
 
   constructor(private backend: Backend, private root: HTMLElement) {}
 
@@ -57,6 +59,7 @@ export class App {
     this.notesDir = await this.backend.notesDir();
     this.buildDom();
     this.bindKeys();
+    void this.spell.load().catch((e) => console.error('spellcheck dictionary failed to load', e));
     await this.refreshTree();
     if (!this.allNotes().length && this.backend.kind === 'tauri') {
       await this.backend.writeNote('Welcome.md', WELCOME);
@@ -153,10 +156,15 @@ export class App {
 
     this.editor = new Editor({
       element: editorEl,
-      extensions: buildExtensions({ smartPunctuation: () => this.settings.smartTyping }),
+      extensions: buildExtensions({
+        smartPunctuation: () => this.settings.smartTyping,
+        autocorrect: () => this.settings.autocorrect,
+        spellcheck: this.spell.options(),
+      }),
       contentType: 'markdown',
       content: '',
-      editorProps: { attributes: { spellcheck: String(this.settings.spellcheck), 'aria-label': 'Note' } },
+      // TypePad draws its own underlines; the webview's native spellcheck stays off.
+      editorProps: { attributes: { spellcheck: 'false', 'aria-label': 'Note' } },
       onUpdate: () => this.onEdit(),
       onSelectionUpdate: () => this.bubble.update(),
       onBlur: () => {
@@ -471,7 +479,7 @@ export class App {
   updateSettings(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch };
     applySettings(this.settings);
-    if ('spellcheck' in patch) this.editor.view.dom.setAttribute('spellcheck', String(this.settings.spellcheck));
+    if ('spellcheck' in patch) this.spell.refresh();
     clearTimeout(this.settingsTimer);
     this.settingsTimer = setTimeout(() => {
       void this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
@@ -552,6 +560,7 @@ export class App {
       { id: 'theme-mint', label: 'Theme: Mint', group: 'View', run: () => this.updateSettings({ theme: 'mint' }) },
       { id: 'theme-light', label: 'Theme: Light', group: 'View', run: () => this.updateSettings({ theme: 'light' }) },
       { id: 'spell', label: 'Toggle spellcheck', group: 'Tools', run: () => this.updateSettings({ spellcheck: !this.settings.spellcheck }) },
+      { id: 'autocorrect', label: 'Toggle autocorrect', group: 'Tools', keywords: 'typos', run: () => this.updateSettings({ autocorrect: !this.settings.autocorrect }) },
       { id: 'settings', label: 'Settings', keys: 'Ctrl+,', group: 'App', keywords: 'preferences font', run: () => this.openSettings() },
       { id: 'shortcuts', label: 'Keyboard shortcuts', keys: 'Ctrl+/', group: 'App', keywords: 'help keys', run: () => this.showShortcuts() },
     ];
