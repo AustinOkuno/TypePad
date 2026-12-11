@@ -10,13 +10,14 @@
 - CI (types, unit, e2e, clippy, Rust tests) and a .deb build on every merge
 
 ## Next (parallel threads)
-1. **Spellcheck + autocorrect**: red underlines and right-click suggestions.
-   Plan: enable WebKitGTK spellcheck (enchant/hunspell) from Rust via
-   `with_webview`; custom context menu with suggestions; autocorrect list
-   (teh->the, dont->don't, i->I) as an input rule with Undo-on-backspace.
-2. ~~Dictation (offline)~~: done. Ctrl+Shift+D / palette, whisper.cpp base.en
-   downloaded on first use. Follow-ups: live partial text while speaking,
-   model choice (tiny/small, multilingual) in Settings, mic picker.
+1. ~~**Spellcheck + autocorrect**~~ Done: bundled Hunspell en_US (nspell) with
+   red underlines, right-click suggestions / Add to dictionary / Ignore, and
+   ~100 autocorrect fixes undone by Backspace. Follow-ups: other languages
+   (load system dictionaries from `/usr/share/hunspell`), a palette command to
+   edit the personal dictionary, autocorrect on Enter.
+2. ~~**Dictation (offline)**~~ Done: Ctrl+Shift+D / palette, whisper.cpp
+   base.en downloaded on first use. Follow-ups: live partial text while
+   speaking, model choice (tiny/small, multilingual) in Settings, mic picker.
 3. **Sync**: git-backed notes folder (auto commit + pull/push on a timer and
    on focus) with clear conflict handling; docs for Syncthing as an alternative.
 4. **Packaging polish**: .desktop entry, icon, app menu category, install docs.

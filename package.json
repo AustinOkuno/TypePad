@@ -21,11 +21,14 @@
     "@tiptap/extensions": "^3.35.2",
     "@tiptap/markdown": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2"
+    "@tiptap/starter-kit": "^3.35.2",
+    "dictionary-en": "^4.0.0",
+    "nspell": "^2.1.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@tauri-apps/cli": "^2.13.0",
+    "@types/nspell": "^2.1.6",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

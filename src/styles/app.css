@@ -232,3 +232,11 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
 .dictation-dialog progress::-webkit-progress-bar { background: var(--bg); }
 .dictation-dialog progress::-webkit-progress-value { background: var(--accent); border-radius: 3px; }
 .dictation-progress-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Spellcheck ---------- */
+.ProseMirror .spell-error {
+  text-decoration: underline wavy var(--spell, #e5534b);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
