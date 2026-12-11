@@ -50,6 +50,8 @@ export interface Backend {
   search(query: string): Promise<SearchHit[]>;
   loadSettings(): Promise<Record<string, unknown>>;
   saveSettings(settings: Record<string, unknown>): Promise<void>;
+  /** Open the print dialog for the current page (Save as PDF lives there). */
+  print(): Promise<void>;
   syncInfo(): Promise<SyncInfo>;
   /** Make the notes folder a git repo pointing at `remote` (empty = local history only). */
   syncSetup(remote: string): Promise<SyncInfo>;

@@ -8,6 +8,7 @@
   quick open (Ctrl+O), autosave, reload when changed on disk
 - Command palette, settings, keyboard shortcut sheet
 - CI (types, unit, e2e, clippy, Rust tests) and a .deb build on every merge
+- Paste Markdown as formatted text (Ctrl+Shift+V pastes plain), print / save as PDF (Ctrl+P), save on window close
 
 ## Done (sync)
 - Git sync of the notes folder via system git: commit, pull --rebase, push on
@@ -29,7 +30,7 @@
 
 ## Ideas
 - Tabs or split view; pinned / favorite notes; recent notes list
-- Export to PDF / HTML; print
+- Export to HTML / .docx
 - Images (paste/drag) stored next to notes; tables
 - Daily note command; templates
 - Outline panel from headings; focus mode (dim other paragraphs); typewriter scrolling
