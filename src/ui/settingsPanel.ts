@@ -31,7 +31,7 @@ export function openSettings(d: SettingsPanelDeps) {
   const fontOptions = FONT_CHOICES.some((f) => f.value === s.fontFamily)
     ? FONT_CHOICES
     : [...FONT_CHOICES, { label: s.fontFamily, value: s.fontFamily }];
-  const check = (key: 'spellcheck' | 'smartTyping') => {
+  const check = (key: 'spellcheck' | 'autocorrect' | 'smartTyping') => {
     const el = h('input', { type: 'checkbox', checked: s[key] });
     el.addEventListener('change', () => d.update({ [key]: el.checked }));
     return el;
@@ -71,6 +71,7 @@ export function openSettings(d: SettingsPanelDeps) {
       ),
     ),
     field('Spellcheck', check('spellcheck')),
+    field('Autocorrect', check('autocorrect')),
     field('Smart punctuation', check('smartTyping')),
     field(
       'Notes folder',

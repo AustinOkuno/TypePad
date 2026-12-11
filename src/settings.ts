@@ -7,6 +7,9 @@ export interface Settings {
   lineWidth: 'narrow' | 'medium' | 'wide' | 'full';
   lineHeight: number;
   spellcheck: boolean;
+  autocorrect: boolean;
+  /** Personal dictionary: words added with right-click > Add to dictionary. */
+  customWords: string[];
   smartTyping: boolean;
   sidebarOpen: boolean;
   sidebarWidth: number;
@@ -35,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lineWidth: 'medium',
   lineHeight: 1.7,
   spellcheck: true,
+  autocorrect: true,
+  customWords: [],
   smartTyping: true,
   sidebarOpen: true,
   sidebarWidth: 260,
@@ -53,7 +58,7 @@ const WIDTHS: Record<Settings['lineWidth'], string> = {
 
 /** Merge stored values over defaults, ignoring anything of the wrong type. */
 export function normalizeSettings(raw: Record<string, unknown>): Settings {
-  const out: Settings = { ...DEFAULT_SETTINGS, expandedFolders: [] };
+  const out: Settings = { ...DEFAULT_SETTINGS, expandedFolders: [], customWords: [] };
   for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
     const v = raw[key];
     const def = DEFAULT_SETTINGS[key];

@@ -15,10 +15,11 @@
   Settings > Sync setup; top-bar status; Syncthing guide in `docs/SYNC.md`
 
 ## Next (parallel threads)
-1. **Spellcheck + autocorrect**: red underlines and right-click suggestions.
-   Plan: enable WebKitGTK spellcheck (enchant/hunspell) from Rust via
-   `with_webview`; custom context menu with suggestions; autocorrect list
-   (teh->the, dont->don't, i->I) as an input rule with Undo-on-backspace.
+1. ~~**Spellcheck + autocorrect**~~ Done: bundled Hunspell en_US (nspell) with
+   red underlines, right-click suggestions / Add to dictionary / Ignore, and
+   ~100 autocorrect fixes undone by Backspace. Follow-ups: other languages
+   (load system dictionaries from `/usr/share/hunspell`), a palette command to
+   edit the personal dictionary, autocorrect on Enter.
 2. **Dictation (offline)**: whisper.cpp via `whisper-rs`, mic capture with
    `cpal`, model download on first use (base.en ~140 MB) into app data dir;
    palette command + Ctrl+Shift+D to toggle; text inserted at cursor.

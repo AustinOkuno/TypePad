@@ -4,6 +4,8 @@ import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { Placeholder, CharacterCount } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { FindReplace } from './findReplace';
+import { Autocorrect } from './autocorrect';
+import { Spellcheck, type SpellcheckOptions } from './spellcheck';
 
 /**
  * Google Docs shortcuts that TipTap does not provide out of the box.
@@ -53,6 +55,8 @@ export interface ExtensionOptions {
   placeholder?: string;
   /** Smart punctuation (em dash, arrows, ellipsis). Markdown shortcuts always work. */
   smartPunctuation?: () => boolean;
+  autocorrect?: () => boolean;
+  spellcheck?: Partial<SpellcheckOptions>;
 }
 
 export function buildExtensions(opts: ExtensionOptions = {}) {
@@ -69,5 +73,7 @@ export function buildExtensions(opts: ExtensionOptions = {}) {
     DocsShortcuts,
     SmartTyping.configure({ isEnabled: opts.smartPunctuation ?? (() => true) }),
     FindReplace,
+    Autocorrect.configure({ isEnabled: opts.autocorrect ?? (() => true) }),
+    Spellcheck.configure(opts.spellcheck ?? {}),
   ];
 }
