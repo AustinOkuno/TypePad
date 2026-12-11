@@ -1,20 +1,28 @@
 mod notes;
 mod settings;
+mod sync;
 
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 
 struct AppState {
     notes_root: Mutex<PathBuf>,
     settings_file: PathBuf,
     default_root: PathBuf,
+    /// Held by file writes and by sync while git rewrites files.
+    fs_lock: Arc<Mutex<()>>,
+    /// One sync at a time.
+    sync_lock: Arc<Mutex<()>>,
 }
 
 impl AppState {
     fn root(&self) -> PathBuf {
         self.notes_root.lock().unwrap().clone()
+    }
+    fn fs(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.fs_lock.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -37,21 +45,25 @@ fn read_note(s: State<AppState>, path: String) -> Res<String> {
 
 #[tauri::command]
 fn write_note(s: State<AppState>, path: String, content: String) -> Res<()> {
+    let _g = s.fs();
     notes::write_note(&s.root(), &path, &content)
 }
 
 #[tauri::command]
 fn create_folder(s: State<AppState>, path: String) -> Res<()> {
+    let _g = s.fs();
     notes::create_folder(&s.root(), &path)
 }
 
 #[tauri::command]
 fn rename_entry(s: State<AppState>, from: String, to: String) -> Res<()> {
+    let _g = s.fs();
     notes::rename_entry(&s.root(), &from, &to)
 }
 
 #[tauri::command]
 fn trash_entry(s: State<AppState>, path: String) -> Res<()> {
+    let _g = s.fs();
     notes::trash_entry(&s.root(), &path)
 }
 
@@ -70,6 +82,36 @@ fn save_settings(s: State<AppState>, settings: Map<String, Value>) -> Res<()> {
     settings::save(&s.settings_file, &settings)?;
     *s.notes_root.lock().unwrap() = notes_root_from(&settings, &s.default_root);
     Ok(())
+}
+
+#[tauri::command]
+async fn sync_info(s: State<'_, AppState>) -> Res<sync::SyncInfo> {
+    let root = s.root();
+    tauri::async_runtime::spawn_blocking(move || sync::info(&root))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn sync_setup(s: State<'_, AppState>, remote: String) -> Res<sync::SyncInfo> {
+    let (root, busy) = (s.root(), s.sync_lock.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let _b = busy.lock().unwrap_or_else(|e| e.into_inner());
+        sync::setup(&root, &remote)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn sync_now(s: State<'_, AppState>) -> Res<sync::SyncResult> {
+    let (root, busy, fs_lock) = (s.root(), s.sync_lock.clone(), s.fs_lock.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let _b = busy.lock().unwrap_or_else(|e| e.into_inner());
+        sync::sync(&root, &fs_lock)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn notes_root_from(settings: &Map<String, Value>, default_root: &Path) -> PathBuf {
@@ -103,6 +145,8 @@ pub fn run() {
                 notes_root: Mutex::new(initial),
                 settings_file,
                 default_root,
+                fs_lock: Arc::default(),
+                sync_lock: Arc::default(),
             });
             Ok(())
         })
@@ -117,7 +161,10 @@ pub fn run() {
             search_notes,
             load_settings,
             save_settings,
-            print_page
+            print_page,
+            sync_info,
+            sync_setup,
+            sync_now
         ])
         .run(tauri::generate_context!())
         .expect("error while running TypePad");

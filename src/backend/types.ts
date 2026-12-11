@@ -13,6 +13,25 @@ export interface SearchHit {
   snippet: string;
 }
 
+/** What the notes folder's git sync looks like right now. */
+export interface SyncInfo {
+  gitInstalled: boolean;
+  /** The notes folder is a git repo (sync is set up). */
+  repo: boolean;
+  /** `origin` URL; empty = local history only. */
+  remote: string;
+  branch: string;
+}
+
+export interface SyncResult {
+  committed: boolean;
+  /** Notes changed on disk by the other device. */
+  changed: string[];
+  /** Conflict copies created ("Name (conflict <date>).md"): both versions kept. */
+  conflicts: string[];
+  pushed: boolean;
+}
+
 /**
  * Everything the UI needs from the outside world. The Tauri implementation
  * talks to Rust; the memory implementation lets the UI run in a plain browser
@@ -33,4 +52,9 @@ export interface Backend {
   saveSettings(settings: Record<string, unknown>): Promise<void>;
   /** Open the print dialog for the current page (Save as PDF lives there). */
   print(): Promise<void>;
+  syncInfo(): Promise<SyncInfo>;
+  /** Make the notes folder a git repo pointing at `remote` (empty = local history only). */
+  syncSetup(remote: string): Promise<SyncInfo>;
+  /** Commit, pull --rebase, push. Never loses text: conflicts keep both versions. */
+  syncNow(): Promise<SyncResult>;
 }

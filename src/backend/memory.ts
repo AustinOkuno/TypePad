@@ -1,4 +1,4 @@
-import type { Backend, Entry, SearchHit } from './types';
+import type { Backend, Entry, SearchHit, SyncInfo, SyncResult } from './types';
 import { basename, dirname } from './paths';
 import { WELCOME } from '../welcome';
 
@@ -8,6 +8,8 @@ interface Store {
   files: Record<string, { content: string; modified: number }>;
   dirs: string[];
   settings: Record<string, unknown>;
+  /** Simulated git sync: set once sync is set up. */
+  sync?: { remote: string };
 }
 
 
@@ -144,5 +146,26 @@ export class MemoryBackend implements Backend {
 
   async print() {
     window.print();
+  }
+
+  async syncInfo(): Promise<SyncInfo> {
+    const sync = this.store.sync;
+    return { gitInstalled: true, repo: !!sync, remote: sync?.remote ?? '', branch: sync ? 'main' : '' };
+  }
+
+  async syncSetup(remote: string) {
+    if (remote.trim().startsWith('-')) throw new Error("That doesn't look like a git URL");
+    this.store.sync = { remote: remote.trim() };
+    this.save();
+    return this.syncInfo();
+  }
+
+  /** Pretends to sync. A remote containing "offline" simulates no network (for tests). */
+  async syncNow(): Promise<SyncResult> {
+    const sync = this.store.sync;
+    if (!sync) throw new Error('Sync isn\'t set up yet. Open Settings to set it up');
+    await new Promise((r) => setTimeout(r, 150));
+    if (sync.remote.includes('offline')) throw new Error("Offline: couldn't reach the sync remote");
+    return { committed: true, changed: [], conflicts: [], pushed: !!sync.remote };
   }
 }

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Backend, Entry, SearchHit } from './types';
+import type { Backend, Entry, SearchHit, SyncInfo, SyncResult } from './types';
 
 /** Thin wrappers over the Rust commands in src-tauri/src/notes.rs. */
 export class TauriBackend implements Backend {
@@ -36,5 +36,14 @@ export class TauriBackend implements Backend {
   }
   print() {
     return invoke<void>('print_page');
+  }
+  syncInfo() {
+    return invoke<SyncInfo>('sync_info');
+  }
+  syncSetup(remote: string) {
+    return invoke<SyncInfo>('sync_setup', { remote });
+  }
+  syncNow() {
+    return invoke<SyncResult>('sync_now');
   }
 }
