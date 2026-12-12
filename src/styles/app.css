@@ -277,3 +277,14 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
 .tree-section:first-child { padding-top: 2px; }
 .tree-row .where { color: var(--faint); font-size: 11px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .tree-row .pin { color: var(--accent); font-size: 14px; line-height: 1; }
+
+/* ---------- Version history ---------- */
+.dialog.history { width: min(900px, 94vw); }
+.history-body { display: grid; grid-template-columns: 220px 1fr; gap: 12px; height: min(60vh, 520px); }
+.history-list { overflow: auto; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); padding-right: 8px; }
+.history-item { display: grid; text-align: left; padding: 6px 8px; border-radius: var(--radius); }
+.history-item:hover { background: var(--hover); }
+.history-item.sel { background: var(--active); }
+.history-item .what { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-preview { margin: 0; overflow: auto; font: 13px/1.6 var(--editor-font); white-space: pre-wrap; word-break: break-word; }
+.history-preview .chg { background: var(--active); box-shadow: inset 2px 0 var(--accent); padding-left: 6px; }

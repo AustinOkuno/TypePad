@@ -29,6 +29,7 @@ one folder, so they are never locked in.
 | Dictate (speak to type, offline) | Ctrl+Shift+D to start and stop, Esc to discard |
 | Print or save as PDF | Ctrl+P |
 | Paste without formatting | Ctrl+Shift+V |
+| Version history | Ctrl+Alt+Shift+H |
 | All shortcuts | Ctrl+/ |
 
 Right-click a note to **pin it** to the top. The command palette also has

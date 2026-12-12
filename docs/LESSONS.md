@@ -2,6 +2,14 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-12 Version history
+- **`git log --follow` finds renames by content similarity.** One-line test
+  notes ("v1" -> "v3") never count as the same file. Rule: test rename-following
+  with realistic multi-line notes.
+- **`cargo fmt` reflows code, so a later exact-text replace can silently miss.**
+  Rule: after scripted edits to Rust, grep that the change landed before
+  running tests (cost a confusing test failure here).
+
 ## 2026-12-12 Sidebar personalization
 - **Debounced settings were lost on quit.** A change made <300 ms before
   closing (or a reload in e2e) never reached disk. Rule: anything debounced

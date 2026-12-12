@@ -1,4 +1,4 @@
-import type { Backend, Entry, SearchHit, SyncInfo, SyncResult } from './types';
+import type { NoteVersion, Backend, Entry, SearchHit, SyncInfo, SyncResult } from './types';
 import { basename, dirname } from './paths';
 import { WELCOME } from '../welcome';
 import { FakeDictation } from '../dictation/fake';
@@ -11,6 +11,8 @@ interface Store {
   settings: Record<string, unknown>;
   /** Simulated git sync: set once sync is set up. */
   sync?: { remote: string };
+  /** Simulated history: previous contents per path, oldest first. */
+  history?: Record<string, { id: string; time: number; content: string }[]>;
 }
 
 
@@ -85,8 +87,25 @@ export class MemoryBackend implements Backend {
   async writeNote(path: string, content: string) {
     const parent = dirname(path);
     if (parent && !this.store.dirs.includes(parent)) await this.createFolder(parent);
+    const prev = this.store.files[path];
+    if (prev && prev.content !== content) {
+      const versions = ((this.store.history ??= {})[path] ??= []);
+      versions.push({ id: `v${Date.now()}-${versions.length}`, time: prev.modified, content: prev.content });
+      versions.splice(0, Math.max(0, versions.length - 30));
+    }
     this.store.files[path] = { content, modified: Date.now() };
     this.save();
+  }
+
+  async noteHistory(path: string): Promise<NoteVersion[]> {
+    const versions = this.store.history?.[path] ?? [];
+    return versions.map((v) => ({ id: v.id, time: v.time, label: 'Saved', path })).reverse();
+  }
+
+  async noteVersion(version: NoteVersion): Promise<string> {
+    const v = this.store.history?.[version.path]?.find((x) => x.id === version.id);
+    if (!v) throw new Error('That version is gone');
+    return v.content;
   }
 
   async createFolder(path: string) {

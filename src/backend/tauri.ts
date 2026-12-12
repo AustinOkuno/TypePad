@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Backend, Entry, SearchHit, SyncInfo, SyncResult } from './types';
+import type { Backend, Entry, NoteVersion, SearchHit, SyncInfo, SyncResult } from './types';
 import { TauriDictation } from '../dictation/tauri';
 
 /** Thin wrappers over the Rust commands in src-tauri/src/notes.rs. */
@@ -47,5 +47,11 @@ export class TauriBackend implements Backend {
   }
   syncNow() {
     return invoke<SyncResult>('sync_now');
+  }
+  noteHistory(path: string) {
+    return invoke<NoteVersion[]>('note_history', { path });
+  }
+  noteVersion(version: NoteVersion) {
+    return invoke<string>('note_version', { id: version.id, path: version.path });
   }
 }
