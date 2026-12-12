@@ -1,4 +1,5 @@
 mod dictation;
+mod history;
 mod notes;
 mod settings;
 mod sync;
@@ -124,6 +125,22 @@ fn notes_root_from(settings: &Map<String, Value>, default_root: &Path) -> PathBu
         .unwrap_or_else(|| default_root.to_path_buf())
 }
 
+#[tauri::command]
+async fn note_history(s: State<'_, AppState>, path: String) -> Res<Vec<history::Version>> {
+    let root = s.root();
+    tauri::async_runtime::spawn_blocking(move || history::history(&root, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn note_version(s: State<'_, AppState>, id: String, path: String) -> Res<String> {
+    let root = s.root();
+    tauri::async_runtime::spawn_blocking(move || history::version_text(&root, &id, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Opens the system print dialog (which also offers "Print to File" as PDF).
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Res<()> {
@@ -170,6 +187,8 @@ pub fn run() {
             dictation::dictation_stop,
             dictation::dictation_cancel,
             print_page,
+            note_history,
+            note_version,
             sync_info,
             sync_setup,
             sync_now

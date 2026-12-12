@@ -10,4 +10,4 @@ export function createBackend(): Backend {
   return isTauri() ? new TauriBackend() : new MemoryBackend();
 }
 
-export type { Backend, Entry, SearchHit, SyncInfo, SyncResult } from './types';
+export type { Backend, Entry, NoteVersion, SearchHit, SyncInfo, SyncResult } from './types';

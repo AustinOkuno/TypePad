@@ -42,14 +42,14 @@ pub struct SyncResult {
     pub pushed: bool,
 }
 
-struct Out {
-    ok: bool,
-    stdout: Vec<u8>,
+pub(crate) struct Out {
+    pub(crate) ok: bool,
+    pub(crate) stdout: Vec<u8>,
     stderr: String,
 }
 
 impl Out {
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         String::from_utf8_lossy(&self.stdout).trim().to_string()
     }
 }
@@ -129,7 +129,7 @@ fn check(root: &Path, args: &[&str], timeout: Duration) -> Result<Out, String> {
     }
 }
 
-fn local(root: &Path, args: &[&str]) -> Result<Out, String> {
+pub(crate) fn local(root: &Path, args: &[&str]) -> Result<Out, String> {
     check(root, args, LOCAL_TIMEOUT)
 }
 
@@ -175,7 +175,7 @@ pub fn git_installed() -> bool {
         .unwrap_or(false)
 }
 
-fn is_repo(root: &Path) -> bool {
+pub(crate) fn is_repo(root: &Path) -> bool {
     root.join(".git").exists()
 }
 

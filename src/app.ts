@@ -17,6 +17,7 @@ import type { SyncResult } from './backend';
 import { SYNC_HELP, syncSection } from './ui/syncSettings';
 import { SpellSupport } from './spell/spellSupport';
 import { WELCOME } from './welcome';
+import { openHistory } from './ui/history';
 import { dailyNoteHeading, dailyNotePath, dropPaths, remapPaths } from './notesView';
 
 const SAVE_DELAY = 500;
@@ -595,6 +596,31 @@ export class App {
     });
   }
 
+  async showHistory() {
+    const note = this.current;
+    if (!note) return;
+    await this.flush();
+    let versions: Awaited<ReturnType<Backend['noteHistory']>> = [];
+    try {
+      versions = await this.backend.noteHistory(note.path);
+    } catch (err) {
+      return toast(`Couldn't read history: ${err}`);
+    }
+    openHistory({
+      title: stripExt(basename(note.path)),
+      current: this.editor.getMarkdown(),
+      versions,
+      load: (v) => this.backend.noteVersion(v),
+      setUpSync: () => this.openSettings(),
+      restore: (text) => {
+        if (this.current !== note) return;
+        // A normal edit: undoable with Ctrl+Z, and autosaved like typing.
+        this.editor.chain().focus().setContent(text, { contentType: 'markdown' }).run();
+        toast('Restored. Press Ctrl+Z to undo', undefined, 5000);
+      },
+    });
+  }
+
   showSyncHelp() {
     showInfo('Sync', h('div', { class: 'stats sync-help' }, ...SYNC_HELP.flatMap(([k, v]) => [h('span', {}, k), h('span', {}, v)])));
   }
@@ -730,6 +756,7 @@ export class App {
       { id: 'theme-light', label: 'Theme: Light', group: 'View', run: () => this.updateSettings({ theme: 'light' }) },
       { id: 'spell', label: 'Toggle spellcheck', group: 'Tools', run: () => this.updateSettings({ spellcheck: !this.settings.spellcheck }) },
       { id: 'sync', label: 'Sync now', keys: 'Ctrl+Alt+S', group: 'File', keywords: 'git push pull devices', run: () => void this.syncNow() },
+      { id: 'history', label: 'Version history', keys: 'Ctrl+Alt+Shift+H', group: 'File', keywords: 'restore older previous revisions undo', run: () => void this.showHistory() },
       { id: 'sync-help', label: 'Sync help', group: 'App', keywords: 'syncthing git devices', run: () => this.showSyncHelp() },
       { id: 'autocorrect', label: 'Toggle autocorrect', group: 'Tools', keywords: 'typos', run: () => this.updateSettings({ autocorrect: !this.settings.autocorrect }) },
       { id: 'settings', label: 'Settings', keys: 'Ctrl+,', group: 'App', keywords: 'preferences font', run: () => this.openSettings() },
@@ -792,6 +819,8 @@ export class App {
               '0': () => this.zoom(0),
             } as Record<string, () => void>
           )[key] ?? null;
+        } else if (mod && e.shiftKey && e.altKey && key === 'h') {
+          run = () => void this.showHistory(); // Docs: Ctrl+Alt+Shift+H version history
         } else if (mod && e.shiftKey && !e.altKey) {
           run = (
             {

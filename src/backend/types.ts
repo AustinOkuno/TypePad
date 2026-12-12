@@ -9,6 +9,17 @@ export interface Entry {
   children?: Entry[];
 }
 
+export interface NoteVersion {
+  /** Git commit id (or a mock id in the browser build). */
+  id: string;
+  /** Unix ms. */
+  time: number;
+  /** Commit message, e.g. "TypePad sync from laptop". */
+  label: string;
+  /** The note's path in that version (it may have been renamed since). */
+  path: string;
+}
+
 export interface SearchHit {
   path: string;
   line: number;
@@ -59,6 +70,10 @@ export interface Backend {
   syncSetup(remote: string): Promise<SyncInfo>;
   /** Commit, pull --rebase, push. Never loses text: conflicts keep both versions. */
   syncNow(): Promise<SyncResult>;
+  /** Earlier versions of a note, newest first (from sync's git history). */
+  noteHistory(path: string): Promise<NoteVersion[]>;
+  /** The note's text as it was in `version`. */
+  noteVersion(version: NoteVersion): Promise<string>;
   /** Offline speech-to-text. */
   readonly dictation: DictationApi;
 }

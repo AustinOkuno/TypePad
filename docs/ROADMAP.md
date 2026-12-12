@@ -19,6 +19,11 @@
 - Pin notes to the top (right-click or palette), a Recent section (5 latest
   edits, hideable), sort by name or last edited, "Today's note" in `Daily/`
 
+## Done (version history)
+- Version history per note (Ctrl+Alt+Shift+H, like Docs) read from sync's git
+  commits, following renames; preview marks changed lines; restore is a
+  normal edit (Ctrl+Z undoes it)
+
 ## Next (parallel threads)
 1. ~~**Spellcheck + autocorrect**~~ Done: bundled Hunspell en_US (nspell) with
    red underlines, right-click suggestions / Add to dictionary / Ignore, and
@@ -28,8 +33,8 @@
 2. ~~**Dictation (offline)**~~ Done: Ctrl+Shift+D / palette, whisper.cpp
    base.en downloaded on first use. Follow-ups: live partial text while
    speaking, model choice (tiny/small, multilingual) in Settings, mic picker.
-3. ~~Sync~~ (done). Follow-ups: a "Conflicts" palette command that lists
-   conflict copies; version history per note (`git log -p` of one file).
+3. ~~Sync~~ (done). Follow-up: a "Conflicts" palette command that lists
+   conflict copies.
 4. **Packaging polish**: .desktop entry, icon, app menu category, install docs.
 
 ## Ideas
