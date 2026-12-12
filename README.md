@@ -31,6 +31,9 @@ one folder, so they are never locked in.
 | Paste without formatting | Ctrl+Shift+V |
 | All shortcuts | Ctrl+/ |
 
+Right-click a note to **pin it** to the top. The command palette also has
+**Today's note**, **Sort notes by last edited**, and **Hide recent notes**.
+
 ## Dictation
 Press Ctrl+Shift+D, talk, and press it again: your words appear at the cursor.
 Speech is turned into text on your computer with whisper.cpp, so nothing is

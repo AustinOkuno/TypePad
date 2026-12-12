@@ -271,3 +271,9 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
+
+/* ---------- Sidebar sections (pinned / recent) ---------- */
+.tree-section { padding: 10px 8px 3px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--faint); user-select: none; }
+.tree-section:first-child { padding-top: 2px; }
+.tree-row .where { color: var(--faint); font-size: 11px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.tree-row .pin { color: var(--accent); font-size: 14px; line-height: 1; }

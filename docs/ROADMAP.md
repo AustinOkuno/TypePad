@@ -15,6 +15,10 @@
   a timer, on focus, on close and on Ctrl+Alt+S; conflicts keep both versions;
   Settings > Sync setup; top-bar status; Syncthing guide in `docs/SYNC.md`
 
+## Done (sidebar personalization)
+- Pin notes to the top (right-click or palette), a Recent section (5 latest
+  edits, hideable), sort by name or last edited, "Today's note" in `Daily/`
+
 ## Next (parallel threads)
 1. ~~**Spellcheck + autocorrect**~~ Done: bundled Hunspell en_US (nspell) with
    red underlines, right-click suggestions / Add to dictionary / Ignore, and
@@ -29,9 +33,9 @@
 4. **Packaging polish**: .desktop entry, icon, app menu category, install docs.
 
 ## Ideas
-- Tabs or split view; pinned / favorite notes; recent notes list
+- Tabs or split view
 - Export to HTML / .docx
 - Images (paste/drag) stored next to notes; tables
-- Daily note command; templates
+- Templates (new note from a template folder)
 - Outline panel from headings; focus mode (dim other paragraphs); typewriter scrolling
 - Backlinks / `[[wiki links]]` between notes

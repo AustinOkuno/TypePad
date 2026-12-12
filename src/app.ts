@@ -17,6 +17,7 @@ import type { SyncResult } from './backend';
 import { SYNC_HELP, syncSection } from './ui/syncSettings';
 import { SpellSupport } from './spell/spellSupport';
 import { WELCOME } from './welcome';
+import { dailyNoteHeading, dailyNotePath, dropPaths, remapPaths } from './notesView';
 
 const SAVE_DELAY = 500;
 
@@ -54,6 +55,7 @@ export class App {
   private current: OpenNote | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private settingsTimer: ReturnType<typeof setTimeout> | undefined;
+  private settingsDirty = false;
   private saving: Promise<void> = Promise.resolve();
   private notesDir = '';
   private spell = new SpellSupport({ settings: () => this.settings, update: (p) => this.updateSettings(p), editor: () => this.editor });
@@ -106,10 +108,12 @@ export class App {
         toggleFolder: () => this.updateSettings({ expandedFolders: this.sidebar.expandedFolders() }),
         openSettings: () => this.openSettings(),
         openPalette: () => this.openCommandPalette(),
+        togglePin: (p) => this.togglePin(p),
       },
       this.settings.expandedFolders,
     );
     this.sidebar.setFooter(this.notesDir);
+    this.syncSidebarView();
     this.sidebar.el.append(this.resizeHandle());
 
     this.titleInput = h('input', {
@@ -312,6 +316,7 @@ export class App {
   /** Save the open note now if it has unsaved changes. Safe to call often. */
   flush(): Promise<void> {
     clearTimeout(this.saveTimer);
+    this.flushSettings();
     this.saving = this.saving.then(async () => {
       const note = this.current;
       if (!note) return;
@@ -425,6 +430,9 @@ export class App {
       if (this.current) this.titleInput.value = stripExt(basename(this.current.path));
       return;
     }
+    if (this.settings.pinned.some((p) => p === from || p.startsWith(from + '/'))) {
+      this.updateSettings({ pinned: remapPaths(this.settings.pinned, from, to) });
+    }
     if (this.current && (this.current.path === from || this.current.path.startsWith(from + '/'))) {
       this.current.path = to + this.current.path.slice(from.length);
       this.titleInput.value = stripExt(basename(this.current.path));
@@ -445,6 +453,9 @@ export class App {
   async trashEntry(path: string) {
     await this.flush();
     await this.backend.trash(path);
+    if (this.settings.pinned.some((p) => p === path || p.startsWith(path + '/'))) {
+      this.updateSettings({ pinned: dropPaths(this.settings.pinned, path) });
+    }
     const affected = this.current && (this.current.path === path || this.current.path.startsWith(path + '/'));
     await this.refreshTree();
     if (affected) {
@@ -454,6 +465,32 @@ export class App {
       else this.showEmpty();
     }
     toast(`Moved “${stripExt(basename(path))}” to trash (.trash in your notes folder)`);
+  }
+
+  // ---------- Sidebar personalization ----------
+
+  private syncSidebarView() {
+    this.sidebar.setView({ pinned: this.settings.pinned, sortBy: this.settings.sortBy, showRecent: this.settings.showRecent });
+  }
+
+  togglePin(path: string) {
+    const pinned = this.settings.pinned.includes(path)
+      ? this.settings.pinned.filter((p) => p !== path)
+      : [...this.settings.pinned, path];
+    this.updateSettings({ pinned });
+    toast(pinned.includes(path) ? 'Pinned to the top of the sidebar' : 'Unpinned', undefined, 1500);
+  }
+
+  /** Open today's note in `Daily/`, creating it with a date heading the first time. */
+  async openDailyNote() {
+    const path = dailyNotePath();
+    if (!this.allNotes().some((n) => n.path === path)) {
+      await this.flush();
+      await this.backend.writeNote(path, `# ${dailyNoteHeading()}\n\n`);
+      await this.refreshTree();
+    }
+    await this.open(path);
+    this.editor.commands.focus('end');
   }
 
   // ---------- Formatting helpers ----------
@@ -567,11 +604,19 @@ export class App {
   updateSettings(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch };
     applySettings(this.settings);
+    if ('pinned' in patch || 'sortBy' in patch || 'showRecent' in patch) this.syncSidebarView();
     if ('spellcheck' in patch) this.spell.refresh();
     clearTimeout(this.settingsTimer);
-    this.settingsTimer = setTimeout(() => {
-      void this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
-    }, 300);
+    this.settingsDirty = true;
+    this.settingsTimer = setTimeout(() => this.flushSettings(), 300);
+  }
+
+  /** Write settings now if a change is still waiting on the debounce (e.g. when closing). */
+  private flushSettings() {
+    clearTimeout(this.settingsTimer);
+    if (!this.settingsDirty) return;
+    this.settingsDirty = false;
+    void this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
   }
 
   openSettings() {
@@ -623,6 +668,28 @@ export class App {
       { id: 'new-note', label: 'New note', keys: 'Ctrl+N', group: 'File', run: () => void this.newNote() },
       { id: 'new-folder', label: 'New folder', group: 'File', run: () => void this.newFolder() },
       { id: 'open', label: 'Open note…', keys: 'Ctrl+O', group: 'File', keywords: 'switch go to file', run: () => this.openQuickSwitcher() },
+      { id: 'daily', label: "Today's note", group: 'File', keywords: 'daily journal date diary', run: () => void this.openDailyNote() },
+      {
+        id: 'pin',
+        label: this.current && this.settings.pinned.includes(this.current.path) ? 'Unpin note' : 'Pin note to top',
+        group: 'File',
+        keywords: 'favorite star',
+        run: () => this.current && this.togglePin(this.current.path),
+      },
+      {
+        id: 'sort',
+        label: this.settings.sortBy === 'name' ? 'Sort notes by last edited' : 'Sort notes by name',
+        group: 'View',
+        keywords: 'order sidebar',
+        run: () => this.updateSettings({ sortBy: this.settings.sortBy === 'name' ? 'modified' : 'name' }),
+      },
+      {
+        id: 'recent',
+        label: this.settings.showRecent ? 'Hide recent notes' : 'Show recent notes',
+        group: 'View',
+        keywords: 'sidebar recents',
+        run: () => this.updateSettings({ showRecent: !this.settings.showRecent }),
+      },
       { id: 'rename', label: 'Rename note', group: 'File', run: () => this.current && void this.renameEntry(this.current.path) },
       { id: 'trash', label: 'Move note to trash', group: 'File', keywords: 'delete remove', run: () => this.current && void this.trashEntry(this.current.path) },
       { id: 'print', label: 'Print or save as PDF', keys: 'Ctrl+P', group: 'File', keywords: 'export pdf download', run: () => void this.print() },
