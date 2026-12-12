@@ -100,3 +100,8 @@ test('folders, search and quick open', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('.title-input')).toHaveValue('Welcome');
 });
+
+test('ships its own DejaVu Sans Mono for systems without it (Windows)', async ({ page }) => {
+  const faces = await page.evaluate(async () => (await document.fonts.load('16px "DejaVu Mono"')).length);
+  expect(faces).toBeGreaterThan(0);
+});

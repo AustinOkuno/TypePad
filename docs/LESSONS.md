@@ -2,6 +2,18 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-12 Windows
+- **Shelling out to Unix tools breaks on Windows** (`date`, `/etc/hostname`).
+  Rule: use Rust crates (`chrono`) or env vars with a Windows fallback
+  (`COMPUTERNAME`), and keep install hints per-OS (`sync::install_git_hint`).
+- **Windows bundles need `icons/icon.ico` listed in `bundle.icon`.**
+- **Fonts aren't on every OS.** DejaVu is bundled via `@fontsource/dejavu-mono`
+  (family "DejaVu Mono") as a fallback after the system "DejaVu Sans Mono".
+- **Note names must be valid on every synced OS**: `slugTitle` strips
+  `: * ? " < > |`, trailing dots, and avoids CON/NUL/COM1-style names.
+- We can't run Windows here; the `windows` CI job (unit + `cargo test` on
+  windows-latest) and the `Build installers` Windows job are the test.
+
 ## 2026-12-12 Packaging
 - **Tauri's .deb only declares webkit/gtk as dependencies**, not libraries
   that crates pull in (dictation's cpal needs libasound). Rule: after adding a

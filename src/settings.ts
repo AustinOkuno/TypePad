@@ -26,7 +26,8 @@ export interface Settings {
 }
 
 export const FONT_CHOICES: { label: string; value: string }[] = [
-  { label: 'DejaVu Sans Mono', value: '"DejaVu Sans Mono", monospace' },
+  // "DejaVu Mono" is the copy bundled with the app (Windows has no DejaVu).
+  { label: 'DejaVu Sans Mono', value: '"DejaVu Sans Mono", "DejaVu Mono", monospace' },
   { label: 'DejaVu Sans', value: '"DejaVu Sans", sans-serif' },
   { label: 'DejaVu Serif', value: '"DejaVu Serif", serif' },
   { label: 'Ubuntu', value: 'Ubuntu, "DejaVu Sans", sans-serif' },
@@ -75,6 +76,8 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
       (out as unknown as Record<string, unknown>)[key] = v;
     }
   }
+  // Settings saved before the bundled font existed.
+  if (out.fontFamily === '"DejaVu Sans Mono", monospace') out.fontFamily = FONT_CHOICES[0].value;
   out.fontSize = Math.min(32, Math.max(10, Math.round(out.fontSize)));
   if (!['dark', 'mint', 'light'].includes(out.theme)) out.theme = 'dark';
   out.syncInterval = Math.min(240, Math.max(0, Math.round(out.syncInterval)));

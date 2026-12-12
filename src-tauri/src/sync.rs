@@ -87,7 +87,7 @@ fn git_cmd(root: &Path, args: &[&str]) -> Command {
 fn run(root: &Path, args: &[&str], timeout: Duration) -> Result<Out, String> {
     let mut child = git_cmd(root, args)
         .spawn()
-        .map_err(|e| format!("Couldn't run git ({e}). Install it with: sudo apt install git"))?;
+        .map_err(|e| format!("Couldn't run git ({e}). {}", install_git_hint()))?;
     let mut so = child.stdout.take().unwrap();
     let mut se = child.stderr.take().unwrap();
     let t1 = thread::spawn(move || {
@@ -221,7 +221,18 @@ pub fn hostname() -> String {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .or_else(|| std::env::var("HOSTNAME").ok())
+        .or_else(|| std::env::var("COMPUTERNAME").ok()) // Windows
+        .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "this device".into())
+}
+
+/// How to install git on this OS, for error messages.
+pub fn install_git_hint() -> &'static str {
+    if cfg!(windows) {
+        "Install Git for Windows from https://git-scm.com/download/win, then restart TypePad"
+    } else {
+        "Install it with: sudo apt install git"
+    }
 }
 
 /// Turn the notes folder into a git repo (if needed) and point it at `url`.
@@ -232,7 +243,7 @@ pub fn setup(root: &Path, url: &str) -> Result<SyncInfo, String> {
         return Err("That doesn't look like a git URL".into());
     }
     if !git_installed() {
-        return Err("Git isn't installed. Install it with: sudo apt install git".into());
+        return Err(format!("Git isn't installed. {}", install_git_hint()));
     }
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
     if !is_repo(root) {
@@ -303,7 +314,7 @@ fn commit_all(root: &Path) -> Result<bool, String> {
 /// app can't save a note in the middle of a rebase.
 pub fn sync(root: &Path, fs_lock: &Mutex<()>) -> Result<SyncResult, String> {
     if !git_installed() {
-        return Err("Git isn't installed. Install it with: sudo apt install git".into());
+        return Err(format!("Git isn't installed. {}", install_git_hint()));
     }
     if !is_repo(root) {
         return Err("Sync isn't set up yet. Open Settings to set it up".into());
@@ -506,20 +517,8 @@ pub fn conflict_name(root: &Path, path: &str, stamp: &str) -> String {
 }
 
 fn stamp() -> String {
-    Command::new("date")
-        .arg("+%Y-%m-%d %H.%M")
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| {
-            let secs = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            secs.to_string()
-        })
+    // Local time, readable, and safe in file names on Linux and Windows (no ':').
+    chrono::Local::now().format("%Y-%m-%d %H.%M").to_string()
 }
 
 #[cfg(test)]

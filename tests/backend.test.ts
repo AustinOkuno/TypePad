@@ -22,6 +22,11 @@ describe('paths', () => {
   it('makes safe, unique names', () => {
     expect(slugTitle('a/b: c?')).toBe('ab c');
     expect(slugTitle('   ')).toBe('Untitled');
+    // Windows-safe, so synced notes check out on both machines.
+    expect(slugTitle('Plans...')).toBe('Plans');
+    expect(slugTitle('CON')).toBe('CON note');
+    expect(slugTitle('Console log')).toBe('Console log');
+    expect(slugTitle('What? <Why>|')).toBe('What Why');
     expect(uniqueName('Untitled', '.md', new Set(['untitled.md', 'untitled 2.md']))).toBe('Untitled 3.md');
   });
 });

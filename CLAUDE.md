@@ -1,6 +1,7 @@
 # TypePad: instructions for Claude
 
-TypePad is Austin's personal desktop writing app for Linux Mint: a blend of
+TypePad is Austin's personal desktop writing app for Linux Mint and Windows
+(he uses both, synced): a blend of
 Google Docs' writing comforts and a plain text editor's calm. Read this file,
 then `docs/WORKFLOW.md` and `docs/LESSONS.md`, before doing anything.
 
@@ -40,6 +41,7 @@ update it when Austin toggles.
 - `npx playwright test --trace off` E2E against the dev server
 - `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
 - `npx tauri build --bundles deb` produces `src-tauri/target/release/bundle/deb/*.deb`
+- Windows installer (`--bundles nsis`) is built only in CI (`installers.yml`, windows-latest)
 
 ## Conventions
 - Every feature lands with tests: Vitest for editor logic, Playwright for UI
@@ -48,3 +50,5 @@ update it when Austin toggles.
   plus a shortcut. Add new commands to `App.commands()`.
 - Keyboard shortcuts must match Google Docs where Docs has one.
 - Write lessons to `docs/LESSONS.md` the moment you hit a wall.
+- Everything must work on Linux and Windows: no Unix-only commands or paths,
+  file names valid on both, per-OS help text.
