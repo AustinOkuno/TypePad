@@ -2,6 +2,15 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-12 Packaging
+- **Tauri's .deb only declares webkit/gtk as dependencies**, not libraries
+  that crates pull in (dictation's cpal needs libasound). Rule: after adding a
+  native crate, run `ldd src-tauri/target/release/typepad` and add any new
+  system library to `bundle.linux.deb.depends` (use `libasound2t64 |
+  libasound2` style alternatives so Mint 21 and 22 both work).
+- **Installing the .deb in the container is a real test**: `apt-get install
+  ./TypePad_*.deb`, then run `/usr/bin/typepad` under xvfb.
+
 ## 2026-12-12 Version history
 - **`git log --follow` finds renames by content similarity.** One-line test
   notes ("v1" -> "v3") never count as the same file. Rule: test rename-following
