@@ -2,6 +2,15 @@ import type { Entry, SearchHit } from '../backend';
 import { stripExt, dirname } from '../backend/paths';
 import { h, clear, icon } from './dom';
 import { openMenu } from './overlays';
+import { recentNotes, sortTree, type SortBy } from '../notesView';
+
+export interface SidebarView {
+  pinned: string[];
+  sortBy: SortBy;
+  showRecent: boolean;
+}
+
+const RECENT_COUNT = 5;
 
 export interface SidebarActions {
   /** Open a note; `focusText` selects its first occurrence (from search). */
@@ -15,6 +24,7 @@ export interface SidebarActions {
   toggleFolder(path: string, open: boolean): void;
   openSettings(): void;
   openPalette(): void;
+  togglePin(path: string): void;
 }
 
 export class Sidebar {
@@ -26,6 +36,7 @@ export class Sidebar {
   private active = '';
   private expanded: Set<string>;
   private searchSeq = 0;
+  private view: SidebarView = { pinned: [], sortBy: 'name', showRecent: true };
 
   constructor(private actions: SidebarActions, expanded: string[]) {
     this.expanded = new Set(expanded);
@@ -83,6 +94,11 @@ export class Sidebar {
     if (!this.searchInput.value) this.render();
   }
 
+  setView(view: SidebarView) {
+    this.view = view;
+    if (!this.searchInput.value) this.render();
+  }
+
   setActive(path: string) {
     this.active = path;
     // Make sure the active note is visible.
@@ -101,18 +117,33 @@ export class Sidebar {
     if (!this.tree.length) {
       this.treeEl.append(h('div', { class: 'tree-empty' }, 'No notes yet.', h('br'), 'Press Ctrl+N to start one.'));
     }
+    const notes = new Map<string, Entry>();
+    const index = (list: Entry[]) => list.forEach((e) => (e.isDir ? index(e.children ?? []) : notes.set(e.path, e)));
+    index(this.tree);
+    const pinned = this.view.pinned.map((p) => notes.get(p)).filter((e): e is Entry => !!e);
+    const recent = this.view.showRecent && notes.size > RECENT_COUNT ? recentNotes(this.tree, RECENT_COUNT, this.view.pinned) : [];
+    const section = (label: string, list: Entry[]) => {
+      if (!list.length) return;
+      this.treeEl.append(h('div', { class: 'tree-section' }, label));
+      for (const e of list) this.treeEl.append(this.row(e, 0, true));
+    };
+    section('Pinned', pinned);
+    section('Recent', recent);
+    if (pinned.length || recent.length) this.treeEl.append(h('div', { class: 'tree-section' }, 'All notes'));
     const walk = (entries: Entry[], depth: number) => {
       for (const e of entries) {
         this.treeEl.append(this.row(e, depth));
         if (e.isDir && this.expanded.has(e.path)) walk(e.children ?? [], depth + 1);
       }
     };
-    walk(this.tree, 0);
+    walk(sortTree(this.tree, this.view.sortBy), 0);
     this.treeEl.scrollTop = scroll;
   }
 
-  private row(e: Entry, depth: number) {
+  private row(e: Entry, depth: number, shortcut = false) {
     const open = e.isDir && this.expanded.has(e.path);
+    const pinned = !e.isDir && this.view.pinned.includes(e.path);
+    const folder = dirname(e.path);
     const row = h(
       'div',
       {
@@ -126,6 +157,8 @@ export class Sidebar {
       e.isDir ? h('span', { class: 'chev' }, icon('chevron', 12)) : h('span', { style: 'width:12px' }),
       icon(e.isDir ? 'folder' : 'file', 15),
       h('span', { class: 'name' }, e.isDir ? e.name : stripExt(e.name)),
+      shortcut && folder ? h('span', { class: 'where' }, folder) : null,
+      pinned && !shortcut ? h('span', { class: 'pin', title: 'Pinned' }, '•') : null,
     );
     if (e.isDir) row.setAttribute('aria-expanded', String(open));
     row.addEventListener('click', () => {
@@ -179,7 +212,12 @@ export class Sidebar {
   private entryMenu(e: Entry, x: number, y: number) {
     const folder = e.isDir ? e.path : dirname(e.path);
     openMenu(x, y, [
-      ...(e.isDir ? [] : [{ label: 'Open', run: () => this.actions.open(e.path) }]),
+      ...(e.isDir
+        ? []
+        : [
+            { label: 'Open', run: () => this.actions.open(e.path) },
+            { label: this.view.pinned.includes(e.path) ? 'Unpin' : 'Pin to top', run: () => this.actions.togglePin(e.path) },
+          ]),
       { label: 'New note here', run: () => this.actions.newNote(folder) },
       { label: 'New folder here', run: () => this.actions.newFolder(folder) },
       'sep',

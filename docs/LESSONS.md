@@ -2,6 +2,16 @@
 
 Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 
+## 2026-12-12 Sidebar personalization
+- **Debounced settings were lost on quit.** A change made <300 ms before
+  closing (or a reload in e2e) never reached disk. Rule: anything debounced
+  must have a flush that runs from `App.flush()` (which close/unload call).
+- **Persisted paths go stale on rename/trash.** Pinned paths are remapped in
+  `renamePath` and dropped in `trashEntry` (`remapPaths` / `dropPaths`). Any
+  new setting that stores note paths must hook the same two places.
+- **Local release builds now need `libasound2-dev libclang-dev cmake`**
+  (dictation: cpal + whisper.cpp). CI has them; a fresh container doesn't.
+
 ## 2026-12-11 Dictation
 - **The status bar was off-screen** in windows shorter than the note: the
   `#app` grid's implicit row grew with content. Rule: grid/flex app shells need
