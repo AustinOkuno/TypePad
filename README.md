@@ -1,17 +1,25 @@
 # TypePad
 
-A calm, dark-first writing app for Linux. It mixes the writing comforts of
+A calm, dark-first writing app for Linux Mint and Windows. It mixes the writing comforts of
 Google Docs (smart lists, familiar shortcuts, find & replace, word count) with
 the simplicity of a plain text editor. Notes are ordinary Markdown files in
 one folder, so they are never locked in.
 
 ## Install on Linux Mint
-1. Open the latest **Build .deb** run under the repo's *Actions* tab and
+1. Open the latest **Build installers** run under the repo's *Actions* tab and
    download the `typepad-linux` artifact (or grab a `.deb` from *Releases*).
 2. Unzip it and double-click the `.deb`, or run
    `sudo apt install ./TypePad_*.deb`.
 3. Start TypePad from the menu. Notes live in `~/Documents/TypePad` (change it
    in Settings with Ctrl+,).
+
+## Install on Windows 10/11
+1. From the same **Build installers** run, download `typepad-windows`.
+2. Unzip it and run `TypePad_*_x64-setup.exe`. It installs just for you (no
+   admin needed). If SmartScreen warns about an unknown publisher, choose
+   *More info* > *Run anyway* (the app isn't code-signed).
+3. Notes live in `Documents\TypePad`. To sync with your Mint laptop, see
+   `docs/SYNC.md` (git or Syncthing both work across the two).
 
 ## Everyday keys
 | Do this | Press |

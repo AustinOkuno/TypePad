@@ -2,6 +2,8 @@ import type { SyncController } from '../sync';
 import { statusDetail, statusLabel } from '../sync';
 import { h } from './dom';
 
+const IS_WINDOWS = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
+
 export interface SyncSectionDeps {
   sync: SyncController;
   interval: number;
@@ -81,7 +83,9 @@ export function syncSection(d: SyncSectionDeps): HTMLElement {
 
   const body =
     info && !info.gitInstalled
-      ? [h('div', { class: 'note' }, 'Git sync needs git: run “sudo apt install git”, then reopen Settings. Or use Syncthing instead.')]
+      ? [h('div', { class: 'note' }, IS_WINDOWS
+          ? 'Git sync needs git: install Git for Windows (git-scm.com/download/win), then restart TypePad. Or use Syncthing instead.'
+          : 'Git sync needs git: run “sudo apt install git”, then reopen Settings. Or use Syncthing instead.')]
       : [
           h('label', { class: 'field' }, h('span', {}, 'Git remote'), h('div', { class: 'path' }, remote, connect)),
           h('label', { class: 'field' }, h('span', {}, 'Sync'), interval),
@@ -107,5 +111,5 @@ export const SYNC_HELP: [string, string][] = [
   ['Signing in', 'TypePad uses your system git. For GitHub, either add an SSH key (use the git@github.com:… URL) or run “gh auth login” then “gh auth setup-git” (use the https:// URL).'],
   ['Second device', 'Install TypePad, point it at an empty notes folder, and paste the same URL. Your notes arrive on the first sync.'],
   ['Conflicts', 'If both devices change the same note before syncing, this device keeps its text and the other version is saved beside it as “Name (conflict date).md”. Nothing is lost.'],
-  ['Syncthing (no git)', 'Install Syncthing on each device (sudo apt install syncthing), share your notes folder between them, and leave TypePad sync off. Syncthing makes .sync-conflict files when both sides edit.'],
+  ['Syncthing (no git)', 'Install Syncthing on each device (Mint: sudo apt install syncthing; Windows: syncthing.net), share your notes folder between them, and leave TypePad sync off. Syncthing makes .sync-conflict files when both sides edit.'],
 ];

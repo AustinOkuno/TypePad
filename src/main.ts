@@ -1,3 +1,8 @@
+// Bundled DejaVu Sans Mono ("DejaVu Mono"): the default font on systems without it, like Windows.
+import '@fontsource/dejavu-mono/latin-400.css';
+import '@fontsource/dejavu-mono/latin-700.css';
+import '@fontsource/dejavu-mono/latin-400-italic.css';
+import '@fontsource/dejavu-mono/latin-700-italic.css';
 import { App } from './app';
 import { createBackend } from './backend';
 

@@ -18,8 +18,16 @@ export function stripExt(name: string): string {
 
 /** Turn a title into a safe file name, keeping it readable. */
 export function slugTitle(title: string): string {
-  const cleaned = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim();
-  return (cleaned || 'Untitled').slice(0, 80);
+  // Strip characters Windows (and sync to Windows) can't use, and trailing dots.
+  const cleaned = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '');
+  let name = (cleaned || 'Untitled').slice(0, 80).trim();
+  // Names Windows reserves for devices (CON, NUL, COM1…), even with an extension.
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(name)) name = `${name} note`;
+  return name;
 }
 
 /** Pick `base.md`, `base 2.md`, `base 3.md`… so nothing is overwritten. */
