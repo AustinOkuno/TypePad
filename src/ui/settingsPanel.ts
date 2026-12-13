@@ -40,14 +40,6 @@ export function openSettings(d: SettingsPanelDeps) {
     'div',
     { class: 'dialog settings', role: 'dialog', 'aria-label': 'Settings' },
     h('h2', {}, 'Settings'),
-    field(
-      'Theme',
-      select(s.theme, [
-        { label: 'Dark', value: 'dark' },
-        { label: 'Mint (Mint-Y dark greys)', value: 'mint' },
-        { label: 'Light', value: 'light' },
-      ], (theme) => d.update({ theme })),
-    ),
     field('Font', select(s.fontFamily, fontOptions, (fontFamily) => d.update({ fontFamily }))),
     field(
       'Text size',
@@ -87,5 +79,5 @@ export function openSettings(d: SettingsPanelDeps) {
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => closeOverlay() }, 'Done')),
   );
   showOverlay(panel);
-  (panel.querySelector('select') as HTMLElement).focus();
+  (panel.querySelector('select, input, button') as HTMLElement | null)?.focus();
 }

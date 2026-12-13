@@ -1,25 +1,23 @@
 import { test, expect, type Page } from '@playwright/test';
+import { markdown, newNote, openNote, start, tile } from './helpers';
 
 const editor = (page: Page) => page.locator('.ProseMirror');
-/** Ctrl+N creates the file asynchronously; wait until the title is ready like a person would. */
-async function newNote(page: Page) {
-  await page.keyboard.press('Control+n');
-  await expect(page.locator('.title-input')).toBeFocused();
-  await expect(page.locator('.title-input')).toHaveValue(/^Untitled/);
-}
-const markdown = (page: Page) => page.evaluate(() => (window as any).typepad.editor.getMarkdown() as string);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await expect(editor(page)).toBeVisible();
+  await start(page);
 });
 
-test('opens the welcome note in dark mode by default', async ({ page }) => {
+test('opens on the files screen in dark mode, and a click opens a note full screen', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('.title-input')).toHaveValue('Welcome');
-  await expect(page.locator('.tree-row.active')).toContainText('Welcome');
+  await expect(page.locator('.home')).toBeVisible();
+  await expect(page.locator('.sidebar')).toHaveCount(0);
+  await openNote(page, 'Welcome');
+  await expect(page.locator('.home')).toBeHidden();
+  await expect(editor(page)).toBeVisible();
+  await expect(page.locator('.back-label')).toHaveText('Notes');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page.locator('.home')).toBeVisible();
+  await expect(tile(page, 'Welcome')).toBeFocused();
 });
 
 test('smart typing turns markdown shortcuts into lists, headings and checkboxes', async ({ page }) => {
@@ -38,7 +36,8 @@ test('smart typing turns markdown shortcuts into lists, headings and checkboxes'
   await page.keyboard.press('Enter');
   await page.keyboard.type('[] call mum');
   expect((await markdown(page)).trim()).toBe('# Heading\n\n- apples\n- pears\n\n1. first\n\n- [ ] call mum');
-  await expect(page.locator('.tree-row.active')).toContainText('Plans');
+  await page.locator('.back-btn').click();
+  await expect(tile(page, 'Plans')).toBeVisible();
 });
 
 test('Google Docs shortcuts: bold, italic, lists', async ({ page }) => {
@@ -65,7 +64,8 @@ test('autosaves and survives a reload', async ({ page }) => {
   await page.keyboard.type('remember this');
   await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 3000 });
   await page.reload();
-  await expect(page.locator('.title-input')).toHaveValue('Keep me');
+  await expect(tile(page, 'Keep me')).toContainText('remember this'); // preview on the tile
+  await openNote(page, 'Keep me');
   await expect(editor(page)).toContainText('remember this');
 });
 
@@ -83,18 +83,18 @@ test('find and replace', async ({ page }) => {
 
 test('command palette runs commands', async ({ page }) => {
   await page.keyboard.press('Control+Shift+p');
-  await page.keyboard.type('theme light');
+  await page.keyboard.type('show files as a list');
   await page.keyboard.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.home')).toHaveClass(/list-layout/);
 });
 
-test('folders, search and quick open', async ({ page }) => {
-  await page.locator('.tree-row.dir', { hasText: 'Ideas' }).click();
-  await page.locator('.tree-row', { hasText: 'App ideas' }).click();
-  await expect(page.locator('.crumbs')).toHaveText('Ideas');
-  await page.locator('.search input').fill('stays out');
-  await expect(page.locator('.hit')).toHaveCount(1);
-  await page.keyboard.press('Escape');
+test('search all notes from the files screen, and quick open', async ({ page }) => {
+  await page.keyboard.type('stays out'); // typing on the files screen goes to search
+  await expect(page.locator('.home-search input')).toBeFocused();
+  await expect(page.locator('.result')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.title-input')).toHaveValue('App ideas');
+  await expect(page.locator('.back-label')).toHaveText('Ideas');
   await page.keyboard.press('Control+o');
   await page.keyboard.type('welc');
   await page.keyboard.press('Enter');

@@ -2,8 +2,9 @@
 //! is relative to that folder and is validated so it can never escape it.
 
 use serde::Serialize;
+use std::collections::HashMap;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -158,7 +159,8 @@ pub fn rename_entry(root: &Path, from: &str, to: &str) -> Result<(), String> {
 }
 
 /// Move into `<root>/.trash/` with a timestamp prefix. Nothing is deleted.
-pub fn trash_entry(root: &Path, rel: &str) -> Result<(), String> {
+/// Moves an entry into `.trash/` and returns its new relative path (for Undo).
+pub fn trash_entry(root: &Path, rel: &str) -> Result<String, String> {
     let src = safe_join(root, rel)?;
     let trash = root.join(TRASH);
     fs::create_dir_all(&trash).map_err(|e| e.to_string())?;
@@ -173,7 +175,29 @@ pub fn trash_entry(root: &Path, rel: &str) -> Result<(), String> {
         dst = trash.join(format!("{stamp}-{n} {name}"));
         n += 1;
     }
-    fs::rename(src, dst).map_err(|e| e.to_string())
+    fs::rename(&src, &dst).map_err(|e| e.to_string())?;
+    Ok(rel_string(root, &dst))
+}
+
+/// The first `max_chars` characters of each note (missing ones are skipped).
+pub fn previews(root: &Path, paths: &[String], max_chars: usize) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for rel in paths.iter().take(500) {
+        let Ok(p) = safe_join(root, rel) else {
+            continue;
+        };
+        let Ok(mut f) = fs::File::open(&p) else {
+            continue;
+        };
+        let mut buf = vec![0u8; max_chars * 4];
+        let n = f.read(&mut buf).unwrap_or(0);
+        let text: String = String::from_utf8_lossy(&buf[..n])
+            .chars()
+            .take(max_chars)
+            .collect();
+        out.insert(rel.clone(), text);
+    }
+    out
 }
 
 pub fn search(root: &Path, query: &str) -> Result<Vec<SearchHit>, String> {
@@ -277,10 +301,27 @@ mod tests {
     fn trash_keeps_files_and_hides_them() {
         let r = root();
         write_note(r.path(), "gone.md", "x").unwrap();
-        trash_entry(r.path(), "gone.md").unwrap();
+        let moved = trash_entry(r.path(), "gone.md").unwrap();
         assert!(list_tree(r.path()).unwrap().is_empty());
+        assert!(moved.starts_with(".trash/") && moved.ends_with(" gone.md"));
         let trashed: Vec<_> = fs::read_dir(r.path().join(TRASH)).unwrap().collect();
         assert_eq!(trashed.len(), 1);
+        // Undo puts it back.
+        rename_entry(r.path(), &moved, "gone.md").unwrap();
+        assert_eq!(read_note(r.path(), "gone.md").unwrap(), "x");
+    }
+
+    #[test]
+    fn previews_are_short_and_skip_bad_paths() {
+        let r = root();
+        write_note(r.path(), "a.md", &"é".repeat(1000)).unwrap();
+        let got = previews(
+            r.path(),
+            &["a.md".into(), "../x".into(), "missing.md".into()],
+            300,
+        );
+        assert_eq!(got.len(), 1);
+        assert_eq!(got["a.md"].chars().count(), 300);
     }
 
     #[test]

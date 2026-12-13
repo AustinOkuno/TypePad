@@ -2,17 +2,24 @@ import type { Entry } from './backend';
 
 export type SortBy = 'name' | 'modified';
 
-/** Folders first, then by name (A-Z) or by last edit (newest first). Returns a new tree. */
-export function sortTree(entries: Entry[], sortBy: SortBy): Entry[] {
-  const sorted = [...entries].map((e) => (e.isDir ? { ...e, children: sortTree(e.children ?? [], sortBy) } : e));
+/**
+ * Order for the files screen. Pinned notes come first. By last edit (newest
+ * first) folders and notes are mixed together, a folder counting as new as the
+ * newest note inside it; by name, folders come first, A-Z. Returns a new tree.
+ */
+export function sortTree(entries: Entry[], sortBy: SortBy, pinned: Iterable<string> = []): Entry[] {
+  const pins = [...pinned];
+  const pinRank = (e: Entry) => (e.isDir ? -1 : pins.indexOf(e.path));
+  const sorted = [...entries].map((e) => (e.isDir ? { ...e, children: sortTree(e.children ?? [], sortBy, pins) } : e));
   const newest = (e: Entry): number =>
     e.isDir ? Math.max(e.modified, ...(e.children ?? []).map(newest)) : e.modified;
   sorted.sort((a, b) => {
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+    const pa = pinRank(a), pb = pinRank(b);
+    if (pa !== pb && (pa >= 0 || pb >= 0)) return pa < 0 ? 1 : pb < 0 ? -1 : pa - pb;
     if (sortBy === 'modified') {
       const d = newest(b) - newest(a);
       if (d) return d;
-    }
+    } else if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
     return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
   });
   return sorted;
@@ -20,15 +27,6 @@ export function sortTree(entries: Entry[], sortBy: SortBy): Entry[] {
 
 export function flattenNotes(entries: Entry[]): Entry[] {
   return entries.flatMap((e) => (e.isDir ? flattenNotes(e.children ?? []) : [e]));
-}
-
-/** The `n` most recently edited notes, skipping pinned ones (they're already on show). */
-export function recentNotes(entries: Entry[], n: number, skip: Iterable<string> = []): Entry[] {
-  const skipSet = new Set(skip);
-  return flattenNotes(entries)
-    .filter((e) => !skipSet.has(e.path))
-    .sort((a, b) => b.modified - a.modified)
-    .slice(0, n);
 }
 
 /** Keep a list of paths valid after `from` (a note or folder) is renamed to `to`. */

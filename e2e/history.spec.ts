@@ -4,7 +4,7 @@ test('restore an earlier version of a note, and undo it', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.locator('.ProseMirror')).toBeVisible();
+  await expect(page.locator('.home .tile').first()).toBeVisible();
   await page.keyboard.press('Control+n');
   await expect(page.locator('.title-input')).toBeFocused();
   await page.keyboard.press('Enter');

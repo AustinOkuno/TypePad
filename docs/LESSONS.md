@@ -147,3 +147,27 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 - **TipTap editors left alive in Vitest fire timers after happy-dom tears
   down** ("document is not defined", flaky, 1 in ~5 runs). Rule: always
   `destroy()` editors in `afterEach`, and don't call `focus()` in unit tests.
+
+## 2026-12-13 Files screen redesign
+- **Austin's Windows screenshot showed a blank writing area** that never
+  reproduced on Linux. Startup errors were only logged, so nothing explained
+  it. Rule: fatal startup errors now render as a visible overlay
+  (`showFatal` in `main.ts`); never leave a silent blank window.
+- **Playwright `hasText` is a case-insensitive substring match.** "Ideas"
+  matched a tile named "App ideas", and "Work" matched a note whose meta line
+  said "Work · Just now". Rule: in e2e use the `tile()` helper in
+  `e2e/helpers.ts` (exact name match), and click folders via `.tile.is-folder`.
+- **Cache keyed only by path goes stale.** Note previews cached by path showed
+  an empty preview after the note was written. Rule: key caches of file
+  content by path *and* `modified` (ms).
+- **Don't auto-focus the first tile on load.** It looked selected for no
+  reason. Focus the grid container; the first arrow key picks a tile.
+- **Don't show the same note twice on one screen.** Recent now leaves out
+  notes already visible (root notes and pinned ones).
+- **Show options, then let Austin cut.** Seven themes were built; Austin kept
+  only Graphite and asked to drop the on-screen palette button. Rule: fewer
+  choices and fewer buttons; offer variants as screenshots, ship one.
+- **Austin wants one list, not sections.** Recent / Folders / Notes headings
+  read as clutter. Rule: one grid per folder, ordered by last edit, folders
+  mixed with notes. Changing a default that is saved in settings needs a new
+  key (`sortBy` became `homeSort`), or old saved values keep the old behavior.

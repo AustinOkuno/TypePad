@@ -140,6 +140,7 @@ export class MemoryBackend implements Backend {
     for (let n = 2; this.exists(target); n++) target = `.trash/${n} ${basename(path)}`;
     if (!this.store.dirs.includes('.trash')) this.store.dirs.push('.trash');
     await this.rename(path, target);
+    return target;
   }
 
   async search(query: string): Promise<SearchHit[]> {
@@ -154,6 +155,12 @@ export class MemoryBackend implements Backend {
       });
     }
     return hits.slice(0, 200);
+  }
+
+  async previews(paths: string[]) {
+    const out: Record<string, string> = {};
+    for (const p of paths) if (this.store.files[p]) out[p] = this.store.files[p].content.slice(0, 400);
+    return out;
   }
 
   async loadSettings() {

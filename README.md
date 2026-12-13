@@ -25,14 +25,15 @@ one folder, so they are never locked in.
 | Do this | Press |
 | --- | --- |
 | New note / open a note | Ctrl+N / Ctrl+O |
-| Command palette | Ctrl+Shift+P or Alt+/ |
+| Command palette (everything else lives here) | Ctrl+Shift+P or Alt+/ |
 | Bold, italic, underline | Ctrl+B, Ctrl+I, Ctrl+U |
 | Bullets, numbers, checklist | Ctrl+Shift+8, 7, 9 (or type `- `, `1. `, `[] `) |
 | Headings | Ctrl+Alt+1..3 (or type `# `) |
 | Link | Ctrl+K |
 | Find / replace | Ctrl+F / Ctrl+H |
 | Search all notes | Ctrl+Shift+S |
-| Hide sidebar | Ctrl+Shift+F |
+| Back to your files | Alt+Left (or the back arrow, top left) |
+| New folder | Ctrl+Shift+N |
 | Word count | Ctrl+Shift+C |
 | Dictate (speak to type, offline) | Ctrl+Shift+D to start and stop, Esc to discard |
 | Print or save as PDF | Ctrl+P |
@@ -40,8 +41,18 @@ one folder, so they are never locked in.
 | Version history | Ctrl+Alt+Shift+H |
 | All shortcuts | Ctrl+/ |
 
-Right-click a note to **pin it** to the top. The command palette also has
-**Today's note**, **Sort notes by last edited**, and **Hide recent notes**.
+## Your files
+TypePad opens on your files: one grid of folders and notes together, the most
+recently edited first (a folder counts as new as the newest note in it). Each
+note shows its first lines. Right-click a note to pin it to the top of its
+folder. A new note you leave blank isn't kept. Click a folder to go in, click a note to write in it full screen,
+and press Alt+Left to come back. Drag a tile onto a folder (or onto the path at
+the top) to move it. Right-click for rename, pin, move up, and trash; Delete
+trashes too, with Undo. Start typing to search every note. Arrow keys move
+between tiles, Enter opens, Backspace goes up a folder. The list button switches
+between tiles and a compact list.
+
+The command palette also has **Today's note** and **Sort files by name**.
 
 ## Dictation
 Press Ctrl+Shift+D, talk, and press it again: your words appear at the cursor.
