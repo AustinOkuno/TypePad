@@ -167,3 +167,7 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 - **Show options, then let Austin cut.** Seven themes were built; Austin kept
   only Graphite and asked to drop the on-screen palette button. Rule: fewer
   choices and fewer buttons; offer variants as screenshots, ship one.
+- **Austin wants one list, not sections.** Recent / Folders / Notes headings
+  read as clutter. Rule: one grid per folder, ordered by last edit, folders
+  mixed with notes. Changing a default that is saved in settings needs a new
+  key (`sortBy` became `homeSort`), or old saved values keep the old behavior.

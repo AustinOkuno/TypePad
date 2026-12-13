@@ -52,6 +52,8 @@ export class App {
   private saveStateEl!: HTMLElement;
   private syncEl!: HTMLButtonElement;
   private homeSyncEl!: HTMLButtonElement;
+  /** Path of a note made with New note and not yet left; cleared when you go home. */
+  private freshNote = '';
   sync!: SyncController;
   private wordsEl!: HTMLElement;
   private mainEl!: HTMLElement;
@@ -289,8 +291,17 @@ export class App {
 
   /** Save, then leave the note for the files screen (in the note's folder). */
   async goHome() {
-    const note = this.current;
+    let note = this.current;
     await this.flush();
+    // A new note left blank shouldn't litter the files screen with "Untitled".
+    if (note && note.path === this.freshNote && !this.editor.state.doc.textContent.trim()) {
+      const blank = note.path;
+      if (await this.backend.readNote(blank).then((t) => !t.trim(), () => false)) {
+        await this.backend.trash(blank).catch(() => undefined);
+        note = null;
+      }
+    }
+    this.freshNote = '';
     await this.refreshTree();
     this.current = null;
     this.showHome(note ? dirname(note.path) : this.home.currentFolder, note?.path ?? '');
@@ -382,6 +393,7 @@ export class App {
     await this.backend.writeNote(path, '');
     await this.refreshTree();
     await this.open(path);
+    this.freshNote = path;
     this.titleInput.focus();
     this.titleInput.select();
   }
@@ -487,8 +499,7 @@ export class App {
   private syncHomeView() {
     this.home.setView({
       pinned: this.settings.pinned,
-      sortBy: this.settings.sortBy,
-      showRecent: this.settings.showRecent,
+      sortBy: this.settings.homeSort,
       layout: this.settings.homeLayout,
     });
   }
@@ -498,7 +509,7 @@ export class App {
       ? this.settings.pinned.filter((p) => p !== path)
       : [...this.settings.pinned, path];
     this.updateSettings({ pinned });
-    toast(pinned.includes(path) ? 'Pinned to the top of your files' : 'Unpinned', undefined, 1500);
+    toast(pinned.includes(path) ? 'Pinned to the top of its folder' : 'Unpinned', undefined, 1500);
   }
 
   /** Open today's note in `Daily/`, creating it with a date heading the first time. */
@@ -651,7 +662,7 @@ export class App {
   updateSettings(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch };
     applySettings(this.settings);
-    if ('pinned' in patch || 'sortBy' in patch || 'showRecent' in patch || 'homeLayout' in patch) this.syncHomeView();
+    if ('pinned' in patch || 'homeSort' in patch || 'homeLayout' in patch) this.syncHomeView();
     if ('spellcheck' in patch) this.spell.refresh();
     clearTimeout(this.settingsTimer);
     this.settingsDirty = true;
@@ -715,24 +726,17 @@ export class App {
       { id: 'daily', label: "Today's note", group: 'File', keywords: 'daily journal date diary', run: () => void this.openDailyNote() },
       {
         id: 'pin',
-        label: this.current && this.settings.pinned.includes(this.current.path) ? 'Unpin note' : 'Pin note to top',
+        label: this.current && this.settings.pinned.includes(this.current.path) ? 'Unpin note' : 'Pin note to top of its folder',
         group: 'File',
         keywords: 'favorite star',
         run: () => this.current && this.togglePin(this.current.path),
       },
       {
         id: 'sort',
-        label: this.settings.sortBy === 'name' ? 'Sort notes by last edited' : 'Sort notes by name',
+        label: this.settings.homeSort === 'name' ? 'Sort files by last edited' : 'Sort files by name',
         group: 'View',
-        keywords: 'order files',
-        run: () => this.updateSettings({ sortBy: this.settings.sortBy === 'name' ? 'modified' : 'name' }),
-      },
-      {
-        id: 'recent',
-        label: this.settings.showRecent ? 'Hide recent notes' : 'Show recent notes',
-        group: 'View',
-        keywords: 'home recents',
-        run: () => this.updateSettings({ showRecent: !this.settings.showRecent }),
+        keywords: 'order notes folders recent',
+        run: () => this.updateSettings({ homeSort: this.settings.homeSort === 'name' ? 'modified' : 'name' }),
       },
       { id: 'rename', label: 'Rename note', group: 'File', run: () => this.current && void this.renameEntry(this.current.path) },
       { id: 'trash', label: 'Move note to trash', group: 'File', keywords: 'delete remove', run: () => this.current && void this.trashEntry(this.current.path) },

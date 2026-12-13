@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Entry } from '../src/backend';
-import { sortTree, recentNotes, remapPaths, dropPaths, dailyNotePath } from '../src/notesView';
+import { sortTree, remapPaths, dropPaths, dailyNotePath } from '../src/notesView';
 
 const f = (path: string, modified: number): Entry => ({ name: path.split('/').pop()!, path, isDir: false, modified });
 const tree: Entry[] = [
@@ -12,15 +12,19 @@ const tree: Entry[] = [
 ];
 
 describe('notes view', () => {
-  it('sorts folders first, by name (natural) or by newest edit', () => {
+  it('by name: folders first, natural order', () => {
     expect(sortTree(tree, 'name').map((e) => e.name)).toEqual(['A', 'Z', 'a2.md', 'a10.md', 'b.md']);
+  });
+
+  it('by last edit: folders and notes mixed, a folder as new as its newest note', () => {
     const byTime = sortTree(tree, 'modified');
-    expect(byTime.map((e) => e.name)).toEqual(['Z', 'A', 'b.md', 'a2.md', 'a10.md']);
+    expect(byTime.map((e) => e.name)).toEqual(['Z', 'b.md', 'a2.md', 'a10.md', 'A']);
     expect(byTime[0].children!.map((e) => e.name)).toEqual(['new.md', 'a.md']);
   });
 
-  it('lists recent notes without pinned ones', () => {
-    expect(recentNotes(tree, 2, ['Z/new.md']).map((e) => e.path)).toEqual(['b.md', 'a2.md']);
+  it('pinned notes come first in their own folder, in pin order', () => {
+    expect(sortTree(tree, 'modified', ['a10.md', 'a2.md']).map((e) => e.name)).toEqual(['a10.md', 'a2.md', 'Z', 'b.md', 'A']);
+    expect(sortTree(tree, 'name', ['Z/a.md'])[1].children!.map((e) => e.name)).toEqual(['a.md', 'new.md']);
   });
 
   it('keeps pins valid through renames and trash', () => {

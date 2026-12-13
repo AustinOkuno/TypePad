@@ -1,6 +1,6 @@
 import type { Entry, SearchHit } from '../backend';
 import { basename, dirname, stripExt } from '../backend/paths';
-import { recentNotes, sortTree, type SortBy } from '../notesView';
+import { sortTree, type SortBy } from '../notesView';
 import { h, clear, icon, isMod } from './dom';
 import { openMenu } from './overlays';
 
@@ -23,11 +23,9 @@ export interface HomeActions {
 export interface HomeView {
   pinned: string[];
   sortBy: SortBy;
-  showRecent: boolean;
   layout: 'grid' | 'list';
 }
 
-const RECENT_COUNT = 6;
 const DRAG_TYPE = 'text/typepad-path';
 
 /** Strip Markdown syntax so a tile shows the words, not the markup. */
@@ -79,7 +77,7 @@ export class Home {
   private upBtn: HTMLButtonElement;
   private tree: Entry[] = [];
   private folder = '';
-  private view: HomeView = { pinned: [], sortBy: 'name', showRecent: true, layout: 'grid' };
+  private view: HomeView = { pinned: [], sortBy: 'modified', layout: 'grid' };
   /** Preview text per path, with the modified time it was read at. */
   private previews = new Map<string, { at: number; text: string }>();
   private renderSeq = 0;
@@ -204,24 +202,11 @@ export class Home {
     const q = this.searchInput.value.trim();
     if (q) return this.renderSearch(q, seq);
 
-    const entries = sortTree(this.findFolder(this.folder) ?? [], this.view.sortBy);
-    const folders = entries.filter((e) => e.isDir);
+    // One list: folders and notes together, in the chosen order (newest first by default).
+    const entries = sortTree(this.findFolder(this.folder) ?? [], this.view.sortBy, this.view.pinned);
     const notes = entries.filter((e) => !e.isDir);
-    const all = new Map<string, Entry>();
-    const index = (list: Entry[]) => list.forEach((e) => (e.isDir ? index(e.children ?? []) : all.set(e.path, e)));
-    index(this.tree);
-    const atTop = !this.folder;
-    const pinned = atTop ? this.view.pinned.map((p) => all.get(p)).filter((e): e is Entry => !!e) : [];
-    // Recent surfaces notes buried in folders; root notes are already listed below,
-    // so they are left out to avoid showing the same tile twice.
-    const shown = new Set([...this.view.pinned, ...notes.map((e) => e.path)]);
-    const recent =
-      atTop && this.view.showRecent && all.size > RECENT_COUNT
-        ? recentNotes(this.tree, RECENT_COUNT, shown)
-        : [];
-    const listed = notes.filter((e) => !(atTop && this.view.pinned.includes(e.path)));
 
-    const stale = [...pinned, ...recent, ...listed].filter((e) => this.previews.get(e.path)?.at !== e.modified);
+    const stale = notes.filter((e) => this.previews.get(e.path)?.at !== e.modified);
     if (stale.length) {
       const got = await this.actions.previews(stale.map((e) => e.path)).catch(() => ({}) as Record<string, string>);
       for (const e of stale) this.previews.set(e.path, { at: e.modified, text: got[e.path] ?? '' });
@@ -231,18 +216,8 @@ export class Home {
     const hadFocus = this.el.contains(document.activeElement) && document.activeElement !== this.searchInput;
     const focused = (document.activeElement as HTMLElement | null)?.dataset?.path ?? this.focusPath;
     clear(this.body);
-    const section = (label: string, list: Entry[], showWhere = false) => {
-      if (!list.length) return;
-      this.body.append(
-        h('h2', { class: 'home-section' }, label),
-        h('div', { class: 'tiles' }, ...list.map((e) => this.tile(e, showWhere))),
-      );
-    };
-    section('Pinned', pinned, true);
-    section('Recent', recent, true);
-    section('Folders', folders);
-    section(pinned.length || recent.length || folders.length ? 'Notes' : '', listed);
-    if (!folders.length && !notes.length) this.body.append(this.emptyState());
+    if (entries.length) this.body.append(h('div', { class: 'tiles' }, ...entries.map((e) => this.tile(e))));
+    else this.body.append(this.emptyState());
     if (hadFocus || this.focusPath) {
       this.focus(focused);
       this.focusPath = '';
@@ -283,7 +258,7 @@ export class Home {
     );
   }
 
-  private tile(e: Entry, showWhere: boolean) {
+  private tile(e: Entry) {
     const pinned = !e.isDir && this.view.pinned.includes(e.path);
     const where = dirname(e.path);
     const name = e.isDir ? e.name : stripExt(e.name);
@@ -309,7 +284,7 @@ export class Home {
         h('span', { class: 'tile-name' }, name),
         pinned ? h('span', { class: 'tile-pin', title: 'Pinned' }, icon('pin', 12)) : null,
       ),
-      h('div', { class: 'tile-meta' }, showWhere && where ? `${where} · ${meta}` : meta),
+      h('div', { class: 'tile-meta' }, meta),
     );
     el.addEventListener('click', () => this.activate(e));
     el.addEventListener('contextmenu', (ev) => {
@@ -321,7 +296,7 @@ export class Home {
           ? [{ label: 'New note in here', run: () => this.actions.newNote(e.path) }]
           : [{ label: pinned ? 'Unpin' : 'Pin to top', run: () => this.actions.togglePin(e.path) }]),
         { label: 'Rename…', run: () => this.actions.rename(e.path) },
-        ...(where && !showWhere ? [{ label: 'Move up a folder', run: () => this.actions.move(e.path, dirname(where)) }] : []),
+        ...(where ? [{ label: 'Move up a folder', run: () => this.actions.move(e.path, dirname(where)) }] : []),
         'sep',
         { label: 'Move to trash', danger: true, run: () => this.actions.trash(e.path) },
       ]);

@@ -36,23 +36,40 @@ test('drag a note onto a folder, then back out via the breadcrumb', async ({ pag
   await expect(tile(page, 'Welcome')).toBeVisible();
 });
 
-test('pin a note from the right-click menu, and it survives a folder rename', async ({ page }) => {
+test('one list: folders and notes together, newest first, with pins on top', async ({ page }) => {
+  await expect(page.locator('.home-section')).toHaveCount(0); // no Recent / Folders / Notes headings
+  const names = () => page.locator('.tile .tile-name').allTextContents();
+  // Editing a note inside Ideas brings the folder to the front.
+  await tile(page, 'Ideas').click();
+  await openNote(page, 'App ideas');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' more');
+  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 3000 });
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.locator('.crumb-home').click();
+  expect((await names())[0]).toBe('Ideas');
+
+  // Pin Welcome: it goes first, and stays pinned through a reload.
+  await tile(page, 'Welcome').click({ button: 'right' });
+  await page.getByRole('button', { name: 'Pin to top' }).click();
+  await expect(page.locator('.tile').first()).toContainText('Welcome');
+  await expect(page.locator('.tile').first().locator('.tile-pin')).toBeVisible();
+  await page.waitForTimeout(500); // settings save is debounced
+  await page.reload();
+  await expect(page.locator('.tile').first()).toContainText('Welcome');
+});
+
+test('a pin survives renaming its folder', async ({ page }) => {
   await tile(page, 'Ideas').click();
   await tile(page, 'App ideas').click({ button: 'right' });
   await page.getByRole('button', { name: 'Pin to top' }).click();
   await page.locator('.crumb-home').click();
-  const pinned = page.locator('.home-section', { hasText: 'Pinned' });
-  await expect(pinned).toBeVisible();
-  await expect(tile(page, 'App ideas')).toContainText('Ideas'); // shows its folder
-
   await tile(page, 'Ideas').click({ button: 'right' });
   await page.getByRole('button', { name: 'Rename…' }).click();
   await page.locator('.dialog input').fill('Projects');
   await page.keyboard.press('Enter');
-  await expect(tile(page, 'App ideas')).toContainText('Projects');
-
-  await page.reload();
-  await expect(pinned).toBeVisible();
+  await tile(page, 'Projects').click();
+  await expect(tile(page, 'App ideas').locator('.tile-pin')).toBeVisible();
 });
 
 test('arrow keys move between tiles, Enter opens, and Back returns to the same tile', async ({ page }) => {
@@ -100,14 +117,25 @@ test("today's note is created once in Daily/ with a date heading", async ({ page
   await expect(page.locator('.ProseMirror')).toContainText('jotting');
 });
 
-test('sort by last edited from the palette', async ({ page }) => {
-  await openNote(page, 'Welcome');
-  await page.keyboard.press('End');
-  await page.keyboard.type(' edited');
-  await page.keyboard.press('Alt+ArrowLeft');
-  await palette(page, 'sort notes by last edited');
-  await expect(page.locator('.tile.is-note').first()).toContainText('Welcome');
+test('sort by name from the palette puts folders first, A-Z', async ({ page }) => {
+  await palette(page, 'sort files by name');
+  await expect(page.locator('.tile').first()).toHaveClass(/is-folder/);
   await page.keyboard.press('Control+Shift+p');
-  await page.keyboard.type('sort notes by');
-  await expect(page.locator('.palette .item.sel')).toContainText('Sort notes by name');
+  await page.keyboard.type('sort files by');
+  await expect(page.locator('.palette .item.sel')).toContainText('Sort files by last edited');
+});
+
+test('a new note left blank is not left behind; a titled one is kept', async ({ page }) => {
+  await page.keyboard.press('Control+n');
+  await expect(page.locator('.title-input')).toBeFocused();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page.locator('.home')).toBeVisible();
+  await expect(tile(page, 'Untitled')).toHaveCount(0);
+
+  await page.keyboard.press('Control+n');
+  await expect(page.locator('.title-input')).toBeFocused();
+  await page.keyboard.type('Later');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(tile(page, 'Later')).toBeVisible();
 });

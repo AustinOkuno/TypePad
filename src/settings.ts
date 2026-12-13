@@ -18,11 +18,10 @@ export interface Settings {
   lastFolder: string;
   notesDir: string; // empty = default (~/Documents/TypePad)
   lastOpened: string;
-  /** Notes pinned to the top of the files screen, in pin order. */
+  /** Notes pinned to the top of their folder, in pin order. */
   pinned: string[];
-  sortBy: 'name' | 'modified';
-  /** Show the few most recently edited notes at the top of the files screen. */
-  showRecent: boolean;
+  /** Files screen order. A new key (was `sortBy`), so everyone starts on last edited. */
+  homeSort: 'name' | 'modified';
   /** Minutes between automatic syncs; 0 = only on open, focus and quit. */
   syncInterval: number;
 }
@@ -54,8 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notesDir: '',
   lastOpened: '',
   pinned: [],
-  sortBy: 'name',
-  showRecent: true,
+  homeSort: 'modified',
   syncInterval: 5,
 };
 
@@ -83,7 +81,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
   out.theme = 'dark'; // older versions had more themes
   if (out.homeLayout !== 'grid' && out.homeLayout !== 'list') out.homeLayout = 'grid';
   out.syncInterval = Math.min(240, Math.max(0, Math.round(out.syncInterval)));
-  if (out.sortBy !== 'name' && out.sortBy !== 'modified') out.sortBy = 'name';
+  if (out.homeSort !== 'name' && out.homeSort !== 'modified') out.homeSort = 'modified';
   out.pinned = out.pinned.filter((p) => typeof p === 'string');
   if (!(out.lineWidth in WIDTHS)) out.lineWidth = 'medium';
   return out;

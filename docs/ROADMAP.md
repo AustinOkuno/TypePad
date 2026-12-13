@@ -23,7 +23,9 @@
 - Sidebar removed. Home is a file-manager grid of folders and notes (previews,
   breadcrumbs, drag onto folders or the path, right-click menu, type to search,
   arrow-key navigation, grid or list). Notes open full screen with a back
-  arrow (Alt+Left). Trash has Undo. Austin tried seven themes and kept only
+  arrow (Alt+Left). Trash has Undo. One grid, no Recent/Folders/Notes
+  sections: folders and notes mixed, newest edit first, pins first in their
+  folder; blank new notes are dropped when you leave them. Austin tried seven themes and kept only
   Graphite, so there is no theme picker.
 
 ## Done (version history)

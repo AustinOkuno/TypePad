@@ -42,16 +42,17 @@ one folder, so they are never locked in.
 | All shortcuts | Ctrl+/ |
 
 ## Your files
-TypePad opens on your files: folders and notes as tiles, each note showing its
-first lines. Click a folder to go in, click a note to write in it full screen,
+TypePad opens on your files: one grid of folders and notes together, the most
+recently edited first (a folder counts as new as the newest note in it). Each
+note shows its first lines. Right-click a note to pin it to the top of its
+folder. A new note you leave blank isn't kept. Click a folder to go in, click a note to write in it full screen,
 and press Alt+Left to come back. Drag a tile onto a folder (or onto the path at
 the top) to move it. Right-click for rename, pin, move up, and trash; Delete
 trashes too, with Undo. Start typing to search every note. Arrow keys move
 between tiles, Enter opens, Backspace goes up a folder. The list button switches
 between tiles and a compact list.
 
-The command palette also has **Today's note**, **Sort notes by last edited**,
-and **Hide recent notes**.
+The command palette also has **Today's note** and **Sort files by name**.
 
 ## Dictation
 Press Ctrl+Shift+D, talk, and press it again: your words appear at the cursor.
