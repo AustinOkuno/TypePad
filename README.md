@@ -32,7 +32,8 @@ one folder, so they are never locked in.
 | Link | Ctrl+K |
 | Find / replace | Ctrl+F / Ctrl+H |
 | Search all notes | Ctrl+Shift+S |
-| Hide sidebar | Ctrl+Shift+F |
+| Back to your files | Alt+Left (or the back arrow, top left) |
+| New folder | Ctrl+Shift+N |
 | Word count | Ctrl+Shift+C |
 | Dictate (speak to type, offline) | Ctrl+Shift+D to start and stop, Esc to discard |
 | Print or save as PDF | Ctrl+P |
@@ -40,8 +41,21 @@ one folder, so they are never locked in.
 | Version history | Ctrl+Alt+Shift+H |
 | All shortcuts | Ctrl+/ |
 
-Right-click a note to **pin it** to the top. The command palette also has
-**Today's note**, **Sort notes by last edited**, and **Hide recent notes**.
+## Your files
+TypePad opens on your files: folders and notes as tiles, each note showing its
+first lines. Click a folder to go in, click a note to write in it full screen,
+and press Alt+Left to come back. Drag a tile onto a folder (or onto the path at
+the top) to move it. Right-click for rename, pin, move up, and trash; Delete
+trashes too, with Undo. Start typing to search every note. Arrow keys move
+between tiles, Enter opens, Backspace goes up a folder. The list button switches
+between tiles and a compact list.
+
+**Themes:** Settings (Ctrl+,) has seven: Graphite (default dark), Midnight,
+Forest, Mocha, High contrast, Paper and Daylight. The palette has them too
+(type "theme").
+
+The command palette also has **Today's note**, **Sort notes by last edited**,
+and **Hide recent notes**.
 
 ## Dictation
 Press Ctrl+Shift+D, talk, and press it again: your words appear at the cursor.

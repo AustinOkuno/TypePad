@@ -9,7 +9,7 @@ async function setup(page: Page, fake: object | null) {
     if (f) localStorage.setItem('typepad.fakeDictation', JSON.stringify(f));
   }, fake);
   await page.reload();
-  await expect(page.locator('.ProseMirror')).toBeVisible();
+  await expect(page.locator('.home .tile').first()).toBeVisible();
   await page.keyboard.press('Control+n');
   await expect(page.locator('.title-input')).toBeFocused();
   await page.keyboard.press('Enter');

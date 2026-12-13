@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Done (v0.1 scaffold)
-- Tauri v2 app, dark/Mint/light themes, DejaVu Sans Mono default + font picker
+- Tauri v2 app, DejaVu Sans Mono default + font picker
 - TipTap editor: smart lists/headings/quotes/checkboxes, Docs shortcuts,
   smart punctuation, find & replace, word count, links, formatting bubble
 - Notes folder sidebar: folders, drag to move, rename, trash, full-text search,
@@ -18,6 +18,12 @@
 ## Done (sidebar personalization)
 - Pin notes to the top (right-click or palette), a Recent section (5 latest
   edits, hideable), sort by name or last edited, "Today's note" in `Daily/`
+
+## Done (files screen redesign, v0.3)
+- Sidebar removed. Home is a file-manager grid of folders and notes (previews,
+  breadcrumbs, drag onto folders or the path, right-click menu, type to search,
+  arrow-key navigation, grid or list). Notes open full screen with a back
+  arrow (Alt+Left). Seven themes with a swatch picker. Trash has Undo.
 
 ## Done (version history)
 - Version history per note (Ctrl+Alt+Shift+H, like Docs) read from sync's git

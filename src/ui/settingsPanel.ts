@@ -1,4 +1,4 @@
-import { FONT_CHOICES, type Settings } from '../settings';
+import { FONT_CHOICES, THEMES, type Settings, type ThemeName } from '../settings';
 import { h } from './dom';
 import { showOverlay, closeOverlay } from './overlays';
 
@@ -22,6 +22,34 @@ function select<T extends string | number>(value: T, options: { label: string; v
   return el;
 }
 
+/** Clickable swatches: background with an accent dot, so you see each theme before picking. */
+function themePicker(current: ThemeName, onPick: (t: ThemeName) => void) {
+  const wrap = h('div', { class: 'theme-picker', role: 'radiogroup', 'aria-label': 'Theme' });
+  for (const t of THEMES) {
+    const b = h(
+      'button',
+      {
+        type: 'button',
+        class: `theme-swatch${t.id === current ? ' on' : ''}`,
+        role: 'radio',
+        'aria-checked': String(t.id === current),
+        title: t.label,
+        style: `--sw-bg:${t.swatch[0]};--sw-accent:${t.swatch[1]}`,
+      },
+      h('span', { class: 'sw' }),
+      h('span', { class: 'sw-label' }, t.label),
+    );
+    b.addEventListener('click', () => {
+      wrap.querySelectorAll('.theme-swatch').forEach((x) => (x.classList.remove('on'), x.setAttribute('aria-checked', 'false')));
+      b.classList.add('on');
+      b.setAttribute('aria-checked', 'true');
+      onPick(t.id);
+    });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
 function field(label: string, control: HTMLElement) {
   return h('label', { class: 'field' }, h('span', {}, label), control);
 }
@@ -40,14 +68,7 @@ export function openSettings(d: SettingsPanelDeps) {
     'div',
     { class: 'dialog settings', role: 'dialog', 'aria-label': 'Settings' },
     h('h2', {}, 'Settings'),
-    field(
-      'Theme',
-      select(s.theme, [
-        { label: 'Dark', value: 'dark' },
-        { label: 'Mint (Mint-Y dark greys)', value: 'mint' },
-        { label: 'Light', value: 'light' },
-      ], (theme) => d.update({ theme })),
-    ),
+    field('Theme', themePicker(s.theme, (theme) => d.update({ theme }))),
     field('Font', select(s.fontFamily, fontOptions, (fontFamily) => d.update({ fontFamily }))),
     field(
       'Text size',
@@ -87,5 +108,5 @@ export function openSettings(d: SettingsPanelDeps) {
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => closeOverlay() }, 'Done')),
   );
   showOverlay(panel);
-  (panel.querySelector('select') as HTMLElement).focus();
+  (panel.querySelector('.theme-swatch.on') as HTMLElement).focus();
 }

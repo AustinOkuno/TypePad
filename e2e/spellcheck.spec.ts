@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(editor(page)).toBeVisible();
+  await expect(page.locator('.home .tile').first()).toBeVisible();
 });
 
 test('autocorrect fixes typos and Backspace undoes it', async ({ page }) => {
@@ -60,6 +60,7 @@ test('add to dictionary is remembered, ignore is not', async ({ page }) => {
   // After a restart the added word is still known; the ignored one is flagged again.
   await page.waitForTimeout(500); // settings save is debounced
   await page.reload();
+  await page.locator('.tile', { hasText: 'Welcome' }).click();
   await expect(editor(page)).toBeVisible();
   await page.evaluate(() => (window as any).typepad.editor.commands.setContent('Okuno zorbl today', { contentType: 'markdown' }));
   await expect(page.locator('.spell-error')).toHaveText(['zorbl']);

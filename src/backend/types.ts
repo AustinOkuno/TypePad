@@ -58,9 +58,11 @@ export interface Backend {
   writeNote(path: string, content: string): Promise<void>;
   createFolder(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
-  /** Moves to `.trash/` inside the notes folder. Nothing is deleted for good. */
-  trash(path: string): Promise<void>;
+  /** Moves to `.trash/` inside the notes folder and returns where it went. Nothing is deleted for good. */
+  trash(path: string): Promise<string>;
   search(query: string): Promise<SearchHit[]>;
+  /** The first few hundred characters of each note, for the file tiles. */
+  previews(paths: string[]): Promise<Record<string, string>>;
   loadSettings(): Promise<Record<string, unknown>>;
   saveSettings(settings: Record<string, unknown>): Promise<void>;
   /** Open the print dialog for the current page (Save as PDF lives there). */

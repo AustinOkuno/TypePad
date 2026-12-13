@@ -64,7 +64,7 @@ fn rename_entry(s: State<AppState>, from: String, to: String) -> Res<()> {
 }
 
 #[tauri::command]
-fn trash_entry(s: State<AppState>, path: String) -> Res<()> {
+fn trash_entry(s: State<AppState>, path: String) -> Res<String> {
     let _g = s.fs();
     notes::trash_entry(&s.root(), &path)
 }
@@ -72,6 +72,14 @@ fn trash_entry(s: State<AppState>, path: String) -> Res<()> {
 #[tauri::command]
 fn search_notes(s: State<AppState>, query: String) -> Res<Vec<notes::SearchHit>> {
     notes::search(&s.root(), &query)
+}
+
+#[tauri::command]
+fn note_previews(
+    s: State<AppState>,
+    paths: Vec<String>,
+) -> std::collections::HashMap<String, String> {
+    notes::previews(&s.root(), &paths, 400)
 }
 
 #[tauri::command]
@@ -187,6 +195,7 @@ pub fn run() {
             dictation::dictation_stop,
             dictation::dictation_cancel,
             print_page,
+            note_previews,
             note_history,
             note_version,
             sync_info,

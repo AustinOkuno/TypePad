@@ -25,10 +25,13 @@ export class TauriBackend implements Backend {
     return invoke<void>('rename_entry', { from, to });
   }
   trash(path: string) {
-    return invoke<void>('trash_entry', { path });
+    return invoke<string>('trash_entry', { path });
   }
   search(query: string) {
     return invoke<SearchHit[]>('search_notes', { query });
+  }
+  previews(paths: string[]) {
+    return invoke<Record<string, string>>('note_previews', { paths });
   }
   loadSettings() {
     return invoke<Record<string, unknown>>('load_settings');

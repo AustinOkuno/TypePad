@@ -11,12 +11,13 @@ The UI runs in a plain browser with the in-memory backend, so no Tauri is needed
 2. Write a short Playwright script (CommonJS, `require('playwright')`, the
    preinstalled Chromium needs no options) that:
    - opens `http://localhost:1420`, runs `localStorage.clear()` and reloads,
-   - waits for `.ProseMirror`,
+   - waits for `.home .tile` (the app opens on the files screen; click a
+     tile or press Ctrl+N to reach the editor),
    - drives the feature (keyboard shortcuts, palette, etc.),
    - can switch theme with `window.typepad.updateSettings({ theme: 'light' })`,
    - saves PNGs at deviceScaleFactor 1 for yourself (2 for anything shown to Austin).
-3. Read the PNGs and check: nothing overflows, text is readable in all three
-   themes, overlays are not clipped, the page still feels calm.
+3. Read the PNGs and check: nothing overflows, text is readable in every theme
+   (`THEMES` in `src/settings.ts`), overlays are not clipped, the page still feels calm.
 
 `window.typepad` is the `App` instance: `editor`, `settings`, `commands()`.
 

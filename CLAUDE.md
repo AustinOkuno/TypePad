@@ -6,8 +6,12 @@ Google Docs' writing comforts and a plain text editor's calm. Read this file,
 then `docs/WORKFLOW.md` and `docs/LESSONS.md`, before doing anything.
 
 ## Product rules (from Austin)
-- Dark by default. Minimal UI: no toolbars or ribbons; formatting appears only
-  as a bubble over selected text; everything else lives in the command palette.
+- Dark by default, with several themes (`THEMES` in `src/settings.ts`).
+  Minimal UI: no toolbars or ribbons; formatting appears only as a bubble over
+  selected text; everything else lives in the command palette.
+- Two screens, no sidebar: the **files screen** (home: folders and notes as
+  tiles, like a file manager; drag to move) and the **writing view** (one note,
+  full screen, back arrow / Alt+Left returns). Like opening a Google Doc.
 - No page breaks, no ruler, no "pages". One endless, centered column.
 - Default font **DejaVu Sans Mono**, with other font choices in Settings.
 - Smart typing: `- `, `* `, `1. `, `[] `, `# `, `> ` and Docs shortcuts
@@ -28,7 +32,7 @@ update it when Austin toggles.
   - `src/editor/` TipTap v3 extensions: Docs shortcuts, smart typing, find/replace.
   - `src/backend/` `Backend` interface. `TauriBackend` calls Rust; `MemoryBackend`
     (localStorage) lets the whole UI run in a plain browser for tests and screenshots.
-  - `src/ui/` sidebar, palette/dialogs/menus, find bar, bubble, settings.
+  - `src/ui/` files screen (`home.ts`), palette/dialogs/menus, find bar, bubble, settings.
 - `src-tauri/` Rust (Tauri v2). `notes.rs` does all file IO with path validation
   (`safe_join`); `settings.rs` stores JSON in the app config dir; `sync.rs`
   runs the system git CLI for sync (`src/sync.ts` decides when; see `docs/SYNC.md`).

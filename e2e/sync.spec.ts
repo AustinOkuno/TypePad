@@ -4,11 +4,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.locator('.ProseMirror')).toBeVisible();
+  await expect(page.locator('.home .tile').first()).toBeVisible();
 });
 
 test('sync is hidden until set up in Settings, then shows status in the top bar', async ({ page }) => {
-  const badge = page.locator('.topbar .sync-state');
+  const badge = page.locator('.home-bar .sync-state');
   await expect(badge).toBeHidden();
 
   await page.keyboard.press('Control+,');
@@ -41,7 +41,7 @@ test('offline is shown quietly, not as an error', async ({ page }) => {
   await settings.getByRole('button', { name: 'Turn on sync' }).click();
   await expect(settings.locator('.sync-line')).toContainText('Offline');
   await page.keyboard.press('Escape');
-  await expect(page.locator('.topbar .sync-state')).toHaveText('Offline');
+  await expect(page.locator('.home-bar .sync-state')).toHaveText('Offline');
 });
 
 test('sync help explains git and Syncthing', async ({ page }) => {
@@ -58,6 +58,7 @@ test('changes from the other device load in, and text typed during a sync is nev
   await page.getByRole('button', { name: 'Turn on sync' }).click();
   await expect(page.locator('.sync-line')).toHaveText(/^Synced/);
   await page.keyboard.press('Escape');
+  await page.locator('.tile', { hasText: 'Welcome' }).click();
 
   // The other device rewrote the open note; nothing typed here: reload in place.
   await page.evaluate(() => {
@@ -81,7 +82,8 @@ test('changes from the other device load in, and text typed during a sync is nev
   });
   await page.keyboard.press('Control+Alt+s');
   await expect(page.locator('.ProseMirror')).toContainText('typed meanwhile');
-  await expect(page.locator('.tree-row', { hasText: 'Welcome (conflict' })).toBeVisible();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page.locator('.tile', { hasText: 'Welcome (conflict' })).toBeVisible();
   const copy = await page.evaluate(async () => {
     const app = (window as any).typepad;
     const tree = await app.backend.listTree();

@@ -5,13 +5,13 @@ import { basename, dirname, join, slugTitle, stripExt, uniqueName } from './back
 import { DictationController } from './dictation/controller';
 import { buildExtensions } from './editor/extensions';
 import { findMatches } from './editor/findReplace';
-import { applySettings, normalizeSettings, type Settings } from './settings';
+import { applySettings, normalizeSettings, THEMES, type Settings } from './settings';
 import { Bubble } from './ui/bubble';
 import { h, icon, isMod } from './ui/dom';
 import { FindBar } from './ui/findbar';
 import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
 import { openSettings } from './ui/settingsPanel';
-import { Sidebar } from './ui/sidebar';
+import { Home } from './ui/home';
 import { SyncController, conflictCopyName, statusDetail, statusLabel, type SyncStatus } from './sync';
 import type { SyncResult } from './backend';
 import { SYNC_HELP, syncSection } from './ui/syncSettings';
@@ -41,7 +41,9 @@ interface Command {
 export class App {
   settings!: Settings;
   editor!: Editor;
-  private sidebar!: Sidebar;
+  private home!: Home;
+  private view: 'home' | 'editor' = 'home';
+  private backBtn!: HTMLButtonElement;
   private findbar!: FindBar;
   private bubble!: Bubble;
   dictation!: DictationController;
@@ -49,6 +51,7 @@ export class App {
   private crumbs!: HTMLElement;
   private saveStateEl!: HTMLElement;
   private syncEl!: HTMLButtonElement;
+  private homeSyncEl!: HTMLButtonElement;
   sync!: SyncController;
   private wordsEl!: HTMLElement;
   private mainEl!: HTMLElement;
@@ -75,10 +78,8 @@ export class App {
       await this.backend.writeNote('Welcome.md', WELCOME);
       await this.refreshTree();
     }
-    const notes = this.allNotes();
-    const first = notes.find((n) => n.path === this.settings.lastOpened) ?? [...notes].sort((a, b) => b.modified - a.modified)[0];
-    if (first) await this.open(first.path);
-    else this.showEmpty();
+    // Like Docs: start on the files screen, in the folder you were last in.
+    this.showHome(this.settings.lastFolder);
     addEventListener('focus', () => this.onWindowFocus());
     this.sync = new SyncController(this.backend, {
       beforeSync: () => this.flush(),
@@ -94,28 +95,27 @@ export class App {
   // ---------- DOM ----------
 
   private buildDom() {
-    this.sidebar = new Sidebar(
-      {
-        open: (p, q) => void this.open(p, q),
-        newNote: (f) => void this.newNote(f),
-        newFolder: (f) => void this.newFolder(f),
-        rename: (p) => void this.renameEntry(p),
-        trash: (p) => void this.trashEntry(p),
-        move: (p, f) => void this.move(p, f),
-        search: async (q) => {
-          await this.flush();
-          return this.backend.search(q);
-        },
-        toggleFolder: () => this.updateSettings({ expandedFolders: this.sidebar.expandedFolders() }),
-        openSettings: () => this.openSettings(),
-        openPalette: () => this.openCommandPalette(),
-        togglePin: (p) => this.togglePin(p),
+    this.home = new Home({
+      open: (p, q) => void this.open(p, q),
+      newNote: (f) => void this.newNote(f),
+      newFolder: (f) => void this.newFolder(f),
+      rename: (p) => void this.renameEntry(p),
+      trash: (p) => void this.trashEntry(p),
+      move: (p, f) => void this.move(p, f),
+      togglePin: (p) => this.togglePin(p),
+      search: async (q) => {
+        await this.flush();
+        return this.backend.search(q);
       },
-      this.settings.expandedFolders,
-    );
-    this.sidebar.setFooter(this.notesDir);
-    this.syncSidebarView();
-    this.sidebar.el.append(this.resizeHandle());
+      previews: (paths) => this.backend.previews(paths),
+      folderChanged: (f) => f !== this.settings.lastFolder && this.updateSettings({ lastFolder: f }),
+      setLayout: (homeLayout) => this.updateSettings({ homeLayout }),
+      openSettings: () => this.openSettings(),
+      openPalette: () => this.openCommandPalette(),
+    });
+    this.syncHomeView();
+    this.homeSyncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() });
+    this.home.statusSlot.append(this.homeSyncEl);
 
     this.titleInput = h('input', {
       class: 'title-input',
@@ -159,11 +159,12 @@ export class App {
       h(
         'div',
         { class: 'topbar' },
-        h(
+        (this.backBtn = h(
           'button',
-          { class: 'icon-btn', title: 'Toggle sidebar (Ctrl+Shift+F)', 'aria-label': 'Toggle sidebar', onclick: () => this.toggleSidebar() },
-          icon('sidebar'),
-        ),
+          { class: 'back-btn', title: 'Back to your files (Alt+Left)', onclick: () => void this.goHome() },
+          icon('back', 18),
+          h('span', { class: 'back-label' }, 'Notes'),
+        )),
         this.crumbs,
         (this.syncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() })),
         this.saveStateEl,
@@ -172,7 +173,8 @@ export class App {
       scroller,
       h('footer', { class: 'statusbar' }, this.dictation.el, this.wordsEl),
     );
-    this.root.append(this.sidebar.el, this.mainEl);
+    this.mainEl.hidden = true;
+    this.root.append(this.home.el, this.mainEl);
     document.body.append(this.bubble.el);
 
     this.editor = new Editor({
@@ -210,26 +212,6 @@ export class App {
     this.editor.commands.setTextSelection(1);
   }
 
-  private resizeHandle() {
-    const handle = h('div', { class: 'sidebar-resize', title: 'Drag to resize' });
-    handle.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      const move = (ev: MouseEvent) => {
-        const width = Math.min(520, Math.max(180, ev.clientX));
-        document.documentElement.style.setProperty('--sidebar-width', `${width}px`);
-        this.settings.sidebarWidth = width;
-      };
-      const up = () => {
-        removeEventListener('mousemove', move);
-        removeEventListener('mouseup', up);
-        this.updateSettings({ sidebarWidth: this.settings.sidebarWidth });
-      };
-      addEventListener('mousemove', move);
-      addEventListener('mouseup', up);
-    });
-    return handle;
-  }
-
   // ---------- Notes ----------
 
   private allNotes(entries = this.tree): Entry[] {
@@ -246,7 +228,7 @@ export class App {
 
   async refreshTree() {
     this.tree = await this.backend.listTree();
-    this.sidebar.setTree(this.tree);
+    this.home.setTree(this.tree);
   }
 
   async open(path: string, focusText?: string) {
@@ -259,13 +241,12 @@ export class App {
       await this.refreshTree();
       return;
     }
-    this.mainEl.classList.remove('no-note');
+    this.showEditorView();
     this.editor.setEditable(true);
     this.loadIntoEditor(text);
     this.current = { path, saved: this.editor.getMarkdown() };
     this.titleInput.value = stripExt(basename(path));
-    this.crumbs.textContent = dirname(path).split('/').filter(Boolean).join(' / ');
-    this.sidebar.setActive(path);
+    this.updateBackLabel();
     this.setSaveState('saved');
     this.updateWords();
     this.findbar.refresh();
@@ -293,17 +274,41 @@ export class App {
     (this.editor.view.dom.parentElement?.closest('.scroller') as HTMLElement | null)?.scrollTo(0, 0);
   }
 
-  private showEmpty() {
+  // ---------- Views ----------
+
+  /** The files screen. `focusPath` re-selects a tile (e.g. the note you just left). */
+  showHome(folder = this.home.currentFolder, focusPath = '') {
+    this.view = 'home';
+    this.findbar.isOpen && this.findbar.close();
+    this.bubble.hide();
+    this.mainEl.hidden = true;
+    this.home.el.hidden = false;
+    document.title = 'TypePad';
+    this.home.setFolder(folder, focusPath);
+    if (!focusPath) setTimeout(() => this.home.focus());
+  }
+
+  /** Save, then leave the note for the files screen (in the note's folder). */
+  async goHome() {
+    const note = this.current;
+    await this.flush();
+    await this.refreshTree();
     this.current = null;
-    this.mainEl.classList.add('no-note');
-    this.loadIntoEditor('');
-    this.editor.setEditable(false);
-    this.titleInput.value = '';
-    this.crumbs.textContent = 'No note open. Press Ctrl+N to start one.';
-    this.setSaveState('saved');
-    this.saveStateEl.textContent = '';
-    this.sidebar.setActive('');
-    this.updateWords();
+    this.showHome(note ? dirname(note.path) : this.home.currentFolder, note?.path ?? '');
+  }
+
+  private showEditorView() {
+    this.view = 'editor';
+    this.home.el.hidden = true;
+    this.mainEl.hidden = false;
+  }
+
+  private updateBackLabel() {
+    if (!this.current) return;
+    const folder = dirname(this.current.path);
+    (this.backBtn.querySelector('.back-label') as HTMLElement).textContent = folder ? basename(folder) : 'Notes';
+    this.crumbs.textContent = '';
+    document.title = `${stripExt(basename(this.current.path))} - TypePad`;
   }
 
   private onEdit() {
@@ -371,7 +376,7 @@ export class App {
     }
   }
 
-  async newNote(folder = this.sidebar.activeFolder()) {
+  async newNote(folder = this.defaultFolder()) {
     await this.flush();
     const name = uniqueName('Untitled', '.md', this.siblings(folder));
     const path = join(folder, name);
@@ -382,7 +387,12 @@ export class App {
     this.titleInput.select();
   }
 
-  async newFolder(parent = this.sidebar.activeFolder()) {
+  /** Where new things go: the open note's folder, or the folder on screen. */
+  private defaultFolder() {
+    return this.view === 'editor' && this.current ? dirname(this.current.path) : this.home.currentFolder;
+  }
+
+  async newFolder(parent = this.defaultFolder()) {
     const name = await promptText(parent ? `New folder in ${parent}` : 'New folder', '', { placeholder: 'Folder name', okLabel: 'Create' });
     if (!name) return;
     const safe = slugTitle(name);
@@ -390,7 +400,8 @@ export class App {
     const path = join(parent, safe);
     await this.backend.createFolder(path);
     await this.refreshTree();
-    this.sidebar.toggle(path, true);
+    if (this.view === 'home') this.showHome(parent, path);
+    toast(`Created folder “${safe}”`, undefined, 1500);
   }
 
   /** Rename the open note from the title field. */
@@ -437,23 +448,22 @@ export class App {
     if (this.current && (this.current.path === from || this.current.path.startsWith(from + '/'))) {
       this.current.path = to + this.current.path.slice(from.length);
       this.titleInput.value = stripExt(basename(this.current.path));
-      this.crumbs.textContent = dirname(this.current.path).split('/').filter(Boolean).join(' / ');
+      this.updateBackLabel();
       this.updateSettings({ lastOpened: this.current.path });
     }
     await this.refreshTree();
-    if (this.current) this.sidebar.setActive(this.current.path);
   }
 
   async move(from: string, folder: string) {
     const target = join(folder, basename(from));
     if (this.siblings(folder).has(basename(from).toLowerCase())) return toast(`“${basename(from)}” already exists there`);
     await this.renamePath(from, target);
-    if (folder) this.sidebar.toggle(folder, true);
+    toast(`Moved “${stripExt(basename(from))}” to ${folder ? `“${basename(folder)}”` : 'Notes'}`, undefined, 2000);
   }
 
   async trashEntry(path: string) {
     await this.flush();
-    await this.backend.trash(path);
+    const inTrash = await this.backend.trash(path);
     if (this.settings.pinned.some((p) => p === path || p.startsWith(path + '/'))) {
       this.updateSettings({ pinned: dropPaths(this.settings.pinned, path) });
     }
@@ -461,17 +471,27 @@ export class App {
     await this.refreshTree();
     if (affected) {
       this.current = null;
-      const next = [...this.allNotes()].sort((a, b) => b.modified - a.modified)[0];
-      if (next) await this.open(next.path);
-      else this.showEmpty();
+      this.showHome(dirname(path));
     }
-    toast(`Moved “${stripExt(basename(path))}” to trash (.trash in your notes folder)`);
+    toast(`Moved “${stripExt(basename(path))}” to trash`, {
+      label: 'Undo',
+      run: async () => {
+        await this.backend.rename(inTrash, path);
+        await this.refreshTree();
+        if (this.view === 'home') this.showHome(this.home.currentFolder, path);
+      },
+    }, 8000);
   }
 
-  // ---------- Sidebar personalization ----------
+  // ---------- Files screen personalization ----------
 
-  private syncSidebarView() {
-    this.sidebar.setView({ pinned: this.settings.pinned, sortBy: this.settings.sortBy, showRecent: this.settings.showRecent });
+  private syncHomeView() {
+    this.home.setView({
+      pinned: this.settings.pinned,
+      sortBy: this.settings.sortBy,
+      showRecent: this.settings.showRecent,
+      layout: this.settings.homeLayout,
+    });
   }
 
   togglePin(path: string) {
@@ -479,7 +499,7 @@ export class App {
       ? this.settings.pinned.filter((p) => p !== path)
       : [...this.settings.pinned, path];
     this.updateSettings({ pinned });
-    toast(pinned.includes(path) ? 'Pinned to the top of the sidebar' : 'Unpinned', undefined, 1500);
+    toast(pinned.includes(path) ? 'Pinned to the top of your files' : 'Unpinned', undefined, 1500);
   }
 
   /** Open today's note in `Daily/`, creating it with a date heading the first time. */
@@ -550,9 +570,11 @@ export class App {
   }
 
   private showSyncStatus(st: SyncStatus) {
-    this.syncEl.textContent = statusLabel(st);
-    this.syncEl.className = `sync-state ${st.phase}`;
-    this.syncEl.title = statusDetail(st, this.sync?.info ?? null);
+    for (const el of [this.syncEl, this.homeSyncEl]) {
+      el.textContent = statusLabel(st);
+      el.className = `sync-state ${st.phase}`;
+      el.title = statusDetail(st, this.sync?.info ?? null);
+    }
   }
 
   /** Reload what the other device changed. Never drops text typed during the sync. */
@@ -630,7 +652,7 @@ export class App {
   updateSettings(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch };
     applySettings(this.settings);
-    if ('pinned' in patch || 'sortBy' in patch || 'showRecent' in patch) this.syncSidebarView();
+    if ('pinned' in patch || 'sortBy' in patch || 'showRecent' in patch || 'homeLayout' in patch) this.syncHomeView();
     if ('spellcheck' in patch) this.spell.refresh();
     clearTimeout(this.settingsTimer);
     this.settingsDirty = true;
@@ -669,16 +691,13 @@ export class App {
         if (typeof picked !== 'string') return;
         await this.flush();
         clearTimeout(this.settingsTimer);
-        this.settings = { ...this.settings, notesDir: picked, lastOpened: '', expandedFolders: [] };
+        this.settings = { ...this.settings, notesDir: picked, lastOpened: '', lastFolder: '' };
         await this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
         location.reload();
       },
     });
   }
 
-  toggleSidebar() {
-    this.updateSettings({ sidebarOpen: !this.settings.sidebarOpen });
-  }
 
   private zoom(delta: number) {
     const fontSize = delta === 0 ? 16 : Math.min(32, Math.max(10, this.settings.fontSize + delta));
@@ -706,14 +725,14 @@ export class App {
         id: 'sort',
         label: this.settings.sortBy === 'name' ? 'Sort notes by last edited' : 'Sort notes by name',
         group: 'View',
-        keywords: 'order sidebar',
+        keywords: 'order files',
         run: () => this.updateSettings({ sortBy: this.settings.sortBy === 'name' ? 'modified' : 'name' }),
       },
       {
         id: 'recent',
         label: this.settings.showRecent ? 'Hide recent notes' : 'Show recent notes',
         group: 'View',
-        keywords: 'sidebar recents',
+        keywords: 'home recents',
         run: () => this.updateSettings({ showRecent: !this.settings.showRecent }),
       },
       { id: 'rename', label: 'Rename note', group: 'File', run: () => this.current && void this.renameEntry(this.current.path) },
@@ -747,13 +766,18 @@ export class App {
       { id: 'hr', label: 'Horizontal line', group: 'Insert', keywords: 'divider rule', run: () => ed().setHorizontalRule().run() },
       { id: 'dictate', label: 'Dictate (speech to text)', keys: 'Ctrl+Shift+D', group: 'Tools', keywords: 'voice typing microphone talk speak', run: () => void this.dictation.toggle() },
       { id: 'words', label: 'Word count', keys: 'Ctrl+Shift+C', group: 'Tools', run: () => this.showWordCount() },
-      { id: 'sidebar', label: 'Toggle sidebar', keys: 'Ctrl+Shift+F', group: 'View', keywords: 'focus mode hide files', run: () => this.toggleSidebar() },
+      { id: 'home', label: 'Go to files', keys: 'Alt+Left', group: 'File', keywords: 'home folders browse back close note', run: () => void this.goHome() },
+      {
+        id: 'layout',
+        label: this.settings.homeLayout === 'grid' ? 'Show files as a list' : 'Show files as a grid',
+        group: 'View',
+        keywords: 'icons tiles view',
+        run: () => this.updateSettings({ homeLayout: this.settings.homeLayout === 'grid' ? 'list' : 'grid' }),
+      },
       { id: 'zoom-in', label: 'Bigger text', keys: 'Ctrl+=', group: 'View', run: () => this.zoom(1) },
       { id: 'zoom-out', label: 'Smaller text', keys: 'Ctrl+-', group: 'View', run: () => this.zoom(-1) },
       { id: 'zoom-reset', label: 'Reset text size', keys: 'Ctrl+0', group: 'View', run: () => this.zoom(0) },
-      { id: 'theme-dark', label: 'Theme: Dark', group: 'View', run: () => this.updateSettings({ theme: 'dark' }) },
-      { id: 'theme-mint', label: 'Theme: Mint', group: 'View', run: () => this.updateSettings({ theme: 'mint' }) },
-      { id: 'theme-light', label: 'Theme: Light', group: 'View', run: () => this.updateSettings({ theme: 'light' }) },
+      ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.label}`, group: 'View', keywords: 'color colour look', run: () => this.updateSettings({ theme: t.id }) })),
       { id: 'spell', label: 'Toggle spellcheck', group: 'Tools', run: () => this.updateSettings({ spellcheck: !this.settings.spellcheck }) },
       { id: 'sync', label: 'Sync now', keys: 'Ctrl+Alt+S', group: 'File', keywords: 'git push pull devices', run: () => void this.syncNow() },
       { id: 'history', label: 'Version history', keys: 'Ctrl+Alt+Shift+H', group: 'File', keywords: 'restore older previous revisions undo', run: () => void this.showHistory() },
@@ -786,9 +810,9 @@ export class App {
     showInfo('Keyboard shortcuts', h('div', { class: 'stats' }, ...rows.flatMap((c) => [h('span', {}, c.label), h('span', {}, h('kbd', {}, c.keys!))])));
   }
 
-  private focusSearch() {
-    if (!this.settings.sidebarOpen) this.toggleSidebar();
-    this.sidebar.focusSearch();
+  private async focusSearch() {
+    if (this.view === 'editor') await this.goHome();
+    this.home.focusSearch();
   }
 
   private bindKeys() {
@@ -801,7 +825,13 @@ export class App {
         if (mod && e.shiftKey && key === 'p') run = () => this.openCommandPalette();
         else if (e.altKey && !mod && key === '/') run = () => this.openCommandPalette();
         else if (hasOverlay()) return; // let dialogs handle their own keys
-        else if (mod && !e.shiftKey && !e.altKey) {
+        else if (e.altKey && !mod && !e.shiftKey && (key === 'arrowleft' || key === 'home') && this.view === 'editor') run = () => void this.goHome();
+        else if (mod && e.shiftKey && !e.altKey && key === 'n') run = () => void this.newFolder();
+        else if (this.view === 'home' && !mod && !e.altKey && e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key) && !(e.target instanceof HTMLInputElement)) {
+          // Typing on the files screen starts a search, like a file manager.
+          this.home.focusSearch();
+          return;
+        } else if (mod && !e.shiftKey && !e.altKey) {
           run = (
             {
               n: () => void this.newNote(),
@@ -824,7 +854,6 @@ export class App {
         } else if (mod && e.shiftKey && !e.altKey) {
           run = (
             {
-              f: () => this.toggleSidebar(),
               s: () => this.focusSearch(),
               c: () => this.showWordCount(),
               d: () => void this.dictation.toggle(),
