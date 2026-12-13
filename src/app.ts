@@ -5,7 +5,7 @@ import { basename, dirname, join, slugTitle, stripExt, uniqueName } from './back
 import { DictationController } from './dictation/controller';
 import { buildExtensions } from './editor/extensions';
 import { findMatches } from './editor/findReplace';
-import { applySettings, normalizeSettings, THEMES, type Settings } from './settings';
+import { applySettings, normalizeSettings, type Settings } from './settings';
 import { Bubble } from './ui/bubble';
 import { h, icon, isMod } from './ui/dom';
 import { FindBar } from './ui/findbar';
@@ -111,7 +111,6 @@ export class App {
       folderChanged: (f) => f !== this.settings.lastFolder && this.updateSettings({ lastFolder: f }),
       setLayout: (homeLayout) => this.updateSettings({ homeLayout }),
       openSettings: () => this.openSettings(),
-      openPalette: () => this.openCommandPalette(),
     });
     this.syncHomeView();
     this.homeSyncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() });
@@ -777,7 +776,6 @@ export class App {
       { id: 'zoom-in', label: 'Bigger text', keys: 'Ctrl+=', group: 'View', run: () => this.zoom(1) },
       { id: 'zoom-out', label: 'Smaller text', keys: 'Ctrl+-', group: 'View', run: () => this.zoom(-1) },
       { id: 'zoom-reset', label: 'Reset text size', keys: 'Ctrl+0', group: 'View', run: () => this.zoom(0) },
-      ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.label}`, group: 'View', keywords: 'color colour look', run: () => this.updateSettings({ theme: t.id }) })),
       { id: 'spell', label: 'Toggle spellcheck', group: 'Tools', run: () => this.updateSettings({ spellcheck: !this.settings.spellcheck }) },
       { id: 'sync', label: 'Sync now', keys: 'Ctrl+Alt+S', group: 'File', keywords: 'git push pull devices', run: () => void this.syncNow() },
       { id: 'history', label: 'Version history', keys: 'Ctrl+Alt+Shift+H', group: 'File', keywords: 'restore older previous revisions undo', run: () => void this.showHistory() },

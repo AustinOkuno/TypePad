@@ -18,7 +18,6 @@ export interface HomeActions {
   folderChanged(folder: string): void;
   setLayout(layout: 'grid' | 'list'): void;
   openSettings(): void;
-  openPalette(): void;
 }
 
 export interface HomeView {
@@ -129,7 +128,6 @@ export class Home {
           icon('plus', 15),
           'New note',
         ),
-        this.btn('command', 'Command palette (Ctrl+Shift+P)', () => this.actions.openPalette()),
         this.btn('settings', 'Settings (Ctrl+,)', () => this.actions.openSettings()),
       ),
       this.body,

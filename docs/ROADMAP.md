@@ -23,7 +23,8 @@
 - Sidebar removed. Home is a file-manager grid of folders and notes (previews,
   breadcrumbs, drag onto folders or the path, right-click menu, type to search,
   arrow-key navigation, grid or list). Notes open full screen with a back
-  arrow (Alt+Left). Seven themes with a swatch picker. Trash has Undo.
+  arrow (Alt+Left). Trash has Undo. Austin tried seven themes and kept only
+  Graphite, so there is no theme picker.
 
 ## Done (version history)
 - Version history per note (Ctrl+Alt+Shift+H, like Docs) read from sync's git

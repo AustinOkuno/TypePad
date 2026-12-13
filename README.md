@@ -25,7 +25,7 @@ one folder, so they are never locked in.
 | Do this | Press |
 | --- | --- |
 | New note / open a note | Ctrl+N / Ctrl+O |
-| Command palette | Ctrl+Shift+P or Alt+/ |
+| Command palette (everything else lives here) | Ctrl+Shift+P or Alt+/ |
 | Bold, italic, underline | Ctrl+B, Ctrl+I, Ctrl+U |
 | Bullets, numbers, checklist | Ctrl+Shift+8, 7, 9 (or type `- `, `1. `, `[] `) |
 | Headings | Ctrl+Alt+1..3 (or type `# `) |
@@ -49,10 +49,6 @@ the top) to move it. Right-click for rename, pin, move up, and trash; Delete
 trashes too, with Undo. Start typing to search every note. Arrow keys move
 between tiles, Enter opens, Backspace goes up a folder. The list button switches
 between tiles and a compact list.
-
-**Themes:** Settings (Ctrl+,) has seven: Graphite (default dark), Midnight,
-Forest, Mocha, High contrast, Paper and Daylight. The palette has them too
-(type "theme").
 
 The command palette also has **Today's note**, **Sort notes by last edited**,
 and **Hide recent notes**.

@@ -67,16 +67,18 @@ test('arrow keys move between tiles, Enter opens, and Back returns to the same t
   await expect(tile(page, name)).toBeFocused();
 });
 
-test('list layout and themes are one click away and remembered', async ({ page }) => {
+test('list layout is one click away and remembered', async ({ page }) => {
   await page.getByRole('button', { name: 'Show as list' }).click();
   await expect(page.locator('.home')).toHaveClass(/list-layout/);
-  await page.keyboard.press('Control+,');
-  await page.getByRole('radio', { name: 'Midnight' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight');
-  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500); // settings save is debounced
   await page.reload();
   await expect(page.locator('.home')).toHaveClass(/list-layout/);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight');
+});
+
+test('the top bar has no command palette button; Ctrl+Shift+P still opens it', async ({ page }) => {
+  await expect(page.getByRole('button', { name: /Command palette/ })).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+p');
+  await expect(page.locator('.palette')).toBeVisible();
 });
 
 test('trash a note with Delete, and Undo brings it back', async ({ page }) => {

@@ -83,9 +83,9 @@ test('find and replace', async ({ page }) => {
 
 test('command palette runs commands', async ({ page }) => {
   await page.keyboard.press('Control+Shift+p');
-  await page.keyboard.type('theme light');
+  await page.keyboard.type('show files as a list');
   await page.keyboard.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.home')).toHaveClass(/list-layout/);
 });
 
 test('search all notes from the files screen, and quick open', async ({ page }) => {

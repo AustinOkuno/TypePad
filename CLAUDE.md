@@ -6,12 +6,13 @@ Google Docs' writing comforts and a plain text editor's calm. Read this file,
 then `docs/WORKFLOW.md` and `docs/LESSONS.md`, before doing anything.
 
 ## Product rules (from Austin)
-- Dark by default, with several themes (`THEMES` in `src/settings.ts`).
+- One look: the dark Graphite colours (Austin chose it; no theme picker).
   Minimal UI: no toolbars or ribbons; formatting appears only as a bubble over
   selected text; everything else lives in the command palette.
 - Two screens, no sidebar: the **files screen** (home: folders and notes as
   tiles, like a file manager; drag to move) and the **writing view** (one note,
   full screen, back arrow / Alt+Left returns). Like opening a Google Doc.
+  No command-palette button on screen: Ctrl+Shift+P opens it.
 - No page breaks, no ruler, no "pages". One endless, centered column.
 - Default font **DejaVu Sans Mono**, with other font choices in Settings.
 - Smart typing: `- `, `* `, `1. `, `[] `, `# `, `> ` and Docs shortcuts

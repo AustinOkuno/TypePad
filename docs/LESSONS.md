@@ -164,3 +164,6 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   reason. Focus the grid container; the first arrow key picks a tile.
 - **Don't show the same note twice on one screen.** Recent now leaves out
   notes already visible (root notes and pinned ones).
+- **Show options, then let Austin cut.** Seven themes were built; Austin kept
+  only Graphite and asked to drop the on-screen palette button. Rule: fewer
+  choices and fewer buttons; offer variants as screenshots, ship one.

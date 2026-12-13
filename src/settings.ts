@@ -1,16 +1,5 @@
-/** Themes, in the order Settings and the palette show them. Dark ones first. */
-export const THEMES = [
-  { id: 'dark', label: 'Graphite', swatch: ['#1e1f22', '#8fbf6a'] },
-  { id: 'midnight', label: 'Midnight', swatch: ['#0f1420', '#7aa2f7'] },
-  { id: 'forest', label: 'Forest', swatch: ['#1a211c', '#92b372'] },
-  { id: 'mocha', label: 'Mocha', swatch: ['#231d1a', '#e0a46a'] },
-  { id: 'contrast', label: 'High contrast', swatch: ['#000000', '#ffd400'] },
-  { id: 'paper', label: 'Paper', swatch: ['#f6f1e7', '#a0522d'] },
-  { id: 'light', label: 'Daylight', swatch: ['#fbfbfa', '#2f7d4f'] },
-] as const;
-
-export type ThemeName = (typeof THEMES)[number]['id'];
-const THEME_IDS = THEMES.map((t) => t.id) as readonly string[];
+/** One look: Graphite (dark). Austin picked it over the other themes. */
+export type ThemeName = 'dark';
 
 export interface Settings {
   theme: ThemeName;
@@ -91,8 +80,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
   // Settings saved before the bundled font existed.
   if (out.fontFamily === '"DejaVu Sans Mono", monospace') out.fontFamily = FONT_CHOICES[0].value;
   out.fontSize = Math.min(32, Math.max(10, Math.round(out.fontSize)));
-  if ((out.theme as string) === 'mint') out.theme = 'forest'; // renamed
-  if (!THEME_IDS.includes(out.theme)) out.theme = 'dark';
+  out.theme = 'dark'; // older versions had more themes
   if (out.homeLayout !== 'grid' && out.homeLayout !== 'list') out.homeLayout = 'grid';
   out.syncInterval = Math.min(240, Math.max(0, Math.round(out.syncInterval)));
   if (out.sortBy !== 'name' && out.sortBy !== 'modified') out.sortBy = 'name';

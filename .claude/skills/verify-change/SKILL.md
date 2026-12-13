@@ -15,7 +15,7 @@ Run from the repo root. Stop at the first failure, fix, and re-run only what fai
    (needs `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libasound2-dev libclang-dev cmake`
    installed via apt; the first build compiles whisper.cpp and takes ~2 min)
 5. If the UI changed, use the `ui-screenshot` skill and actually look at the
-   screenshots in dark and light themes.
+   screenshots of the files screen and the writing view.
 6. Add a test for the new behaviour if none covers it. A feature without a
    test is not done.
 
