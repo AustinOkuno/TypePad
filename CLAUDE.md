@@ -7,17 +7,23 @@ then `docs/WORKFLOW.md` and `docs/LESSONS.md`, before doing anything.
 
 ## Product rules (from Austin)
 - One look: the dark Graphite colours (Austin chose it; no theme picker).
-  Minimal UI: no toolbars or ribbons; formatting appears only as a bubble over
-  selected text; everything else lives in the command palette.
+  Quiet UI: in the writing view one slim Docs-style toolbar (Austin picked its
+  buttons: zoom, Normal text, font, size, B/I/U, text colour, highlight, align,
+  line spacing, checklist, bullets, numbers, More). No other toolbars or
+  ribbons; everything else lives in the command palette.
 - Two screens, no sidebar: the **files screen** (home: folders and notes as
   tiles, like a file manager; drag to move) and the **writing view** (one note,
-  full screen, back arrow / Alt+Left returns). Like opening a Google Doc.
+  full screen, title top-left beside the back arrow, Alt+Left returns). Like
+  opening a Google Doc.
   No command-palette button on screen: Ctrl+Shift+P opens it.
 - No page breaks, no ruler, no "pages". One endless, centered column.
 - Default font **DejaVu Sans Mono**, with other font choices in Settings.
 - Smart typing: `- `, `* `, `1. `, `[] `, `# `, `> ` and Docs shortcuts
   (Ctrl+B/I/U, Ctrl+Shift+7/8/9, Ctrl+Alt+1..6, Ctrl+K, Ctrl+F/H, Ctrl+\).
-- Notes are plain Markdown files in one folder. Never lock data in.
+- Notes are plain Markdown files in one folder. Never lock data in. Formatting
+  Markdown can't express (colour, font, size, align, spacing) is saved as a
+  one-line HTML paragraph inside the .md (`src/editor/styles.ts`).
+- Spelling: red underline; left-click the word for a suggestion card, right-click for the full menu.
   Nothing is ever deleted for good: "delete" moves to `.trash/`.
 - Wanted next: spellcheck with red underlines + right-click suggestions,
   autocorrect, offline dictation, sync across devices (git and/or Syncthing),

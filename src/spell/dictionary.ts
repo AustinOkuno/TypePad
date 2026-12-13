@@ -1,4 +1,5 @@
 import type { Speller } from '../editor/spellcheck';
+import { rankSuggestions } from './rank';
 
 /**
  * English (US) Hunspell dictionary checked in JavaScript with nspell, so the
@@ -26,7 +27,7 @@ export function loadDictionary(extraWords: string[] = []): Promise<Dictionary> {
     for (const w of EXTRA_WORDS) spell.add(w);
     return {
       correct: (w) => spell.correct(w),
-      suggest: (w) => spell.suggest(w).slice(0, 5),
+      suggest: (w) => rankSuggestions(w, spell.suggest(w)).slice(0, 5),
       add: (w) => void spell.add(w),
     };
   })();

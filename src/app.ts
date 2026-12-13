@@ -6,7 +6,7 @@ import { DictationController } from './dictation/controller';
 import { buildExtensions } from './editor/extensions';
 import { findMatches } from './editor/findReplace';
 import { applySettings, normalizeSettings, type Settings } from './settings';
-import { Bubble } from './ui/bubble';
+import { Toolbar, ZOOMS } from './ui/toolbar';
 import { h, icon, isMod } from './ui/dom';
 import { FindBar } from './ui/findbar';
 import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
@@ -45,9 +45,12 @@ export class App {
   private view: 'home' | 'editor' = 'home';
   private backBtn!: HTMLButtonElement;
   private findbar!: FindBar;
-  private bubble!: Bubble;
+  private toolbar!: Toolbar;
   dictation!: DictationController;
   private titleInput!: HTMLInputElement;
+  private fitTitle() {
+    this.titleInput.size = Math.max(8, this.titleInput.value.length + 1);
+  }
   private crumbs!: HTMLElement;
   private saveStateEl!: HTMLElement;
   private syncEl!: HTMLButtonElement;
@@ -131,6 +134,7 @@ export class App {
         this.focusEditorStart();
       } else if (e.key === 'Escape') {
         this.titleInput.value = this.current ? stripExt(basename(this.current.path)) : '';
+        this.fitTitle();
         this.focusEditorStart();
       }
     });
@@ -141,11 +145,18 @@ export class App {
     this.saveStateEl = h('span', { class: 'save-state' });
     this.wordsEl = h('button', { title: 'Word count (Ctrl+Shift+C)', onclick: () => this.showWordCount() });
     this.findbar = new FindBar(() => this.editor);
-    this.bubble = new Bubble(() => this.editor, () => void this.editLink());
+    this.toolbar = new Toolbar({
+      editor: () => this.editor,
+      baseSize: () => this.settings.fontSize,
+      zoom: () => this.settings.zoom,
+      setZoom: (zoom) => this.updateSettings({ zoom }),
+      run: (id) => this.commands().find((c) => c.id === id)?.run(),
+    });
     this.dictation = new DictationController(this.backend.dictation, () => this.editor);
 
-    const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, this.titleInput, editorEl));
-    scroller.addEventListener('scroll', () => this.bubble.update(), { passive: true });
+    const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, editorEl));
+    // The title sits top-left like a Google Doc's name; it grows with its text.
+    this.titleInput.addEventListener('input', () => this.fitTitle());
     scroller.addEventListener('mousedown', (e) => {
       // Clicking the empty area below the text focuses the end of the note.
       if (e.target === scroller || (e.target as HTMLElement).classList.contains('page')) {
@@ -166,17 +177,19 @@ export class App {
           icon('back', 18),
           h('span', { class: 'back-label' }, 'Notes'),
         )),
+        h('span', { class: 'title-sep', 'aria-hidden': 'true' }, '/'),
+        this.titleInput,
         this.crumbs,
         (this.syncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() })),
         this.saveStateEl,
       ),
+      h('div', { class: 'toolbar-wrap' }, this.toolbar.el),
       this.findbar.el,
       scroller,
       h('footer', { class: 'statusbar' }, this.dictation.el, this.wordsEl),
     );
     this.mainEl.hidden = true;
     this.root.append(this.home.el, this.mainEl);
-    document.body.append(this.bubble.el);
 
     this.editor = new Editor({
       element: editorEl,
@@ -189,21 +202,9 @@ export class App {
       content: '',
       // TypePad draws its own underlines; the webview's native spellcheck stays off.
       editorProps: { attributes: { spellcheck: 'false', 'aria-label': 'Note' } },
-      onUpdate: () => this.onEdit(),
-      onSelectionUpdate: () => this.bubble.update(),
-      onBlur: () => {
-        setTimeout(() => !this.bubble.el.matches(':hover') && this.bubble.hide());
-        void this.flush();
-      },
-    });
-    this.editor.view.dom.addEventListener('keydown', (e) => {
-      // Backspace at the very start of the note goes back to the title, like Docs' title field.
-      if ((e.key === 'Backspace' || e.key === 'ArrowUp') && this.editor.state.selection.empty && this.editor.state.selection.from <= 1) {
-        if (e.key === 'Backspace' && this.editor.state.doc.firstChild?.textContent) return;
-        e.preventDefault();
-        this.titleInput.focus();
-        this.titleInput.setSelectionRange(this.titleInput.value.length, this.titleInput.value.length);
-      }
+      onUpdate: () => (this.spell.syncCard(), this.toolbar.refresh(), this.onEdit()),
+      onSelectionUpdate: () => (this.spell.syncCard(), this.toolbar.refresh()),
+      onBlur: () => void this.flush(),
     });
   }
 
@@ -247,6 +248,7 @@ export class App {
     this.loadIntoEditor(text);
     this.current = { path, saved: this.editor.getMarkdown() };
     this.titleInput.value = stripExt(basename(path));
+    this.fitTitle();
     this.updateBackLabel();
     this.setSaveState('saved');
     this.updateWords();
@@ -281,7 +283,6 @@ export class App {
   showHome(folder = this.home.currentFolder, focusPath = '') {
     this.view = 'home';
     this.findbar.isOpen && this.findbar.close();
-    this.bubble.hide();
     this.mainEl.hidden = true;
     this.home.el.hidden = false;
     document.title = 'TypePad';
@@ -291,6 +292,7 @@ export class App {
 
   /** Save, then leave the note for the files screen (in the note's folder). */
   async goHome() {
+    this.spell.hideCard();
     let note = this.current;
     await this.flush();
     // A new note left blank shouldn't litter the files screen with "Untitled".
@@ -451,6 +453,7 @@ export class App {
     } catch (err) {
       toast(String(err));
       if (this.current) this.titleInput.value = stripExt(basename(this.current.path));
+      this.fitTitle();
       return;
     }
     if (this.settings.pinned.some((p) => p === from || p.startsWith(from + '/'))) {
@@ -459,6 +462,7 @@ export class App {
     if (this.current && (this.current.path === from || this.current.path.startsWith(from + '/'))) {
       this.current.path = to + this.current.path.slice(from.length);
       this.titleInput.value = stripExt(basename(this.current.path));
+      this.fitTitle();
       this.updateBackLabel();
       this.updateSettings({ lastOpened: this.current.path });
     }
@@ -543,7 +547,6 @@ export class App {
 
   async print() {
     await this.flush();
-    this.bubble.hide();
     document.title = this.current ? stripExt(basename(this.current.path)) : 'TypePad';
     try {
       await this.backend.print();
@@ -709,10 +712,22 @@ export class App {
   }
 
 
+  /** Ctrl+= / Ctrl+- step through the toolbar's zoom levels; Ctrl+0 resets. */
   private zoom(delta: number) {
-    const fontSize = delta === 0 ? 16 : Math.min(32, Math.max(10, this.settings.fontSize + delta));
-    this.updateSettings({ fontSize });
-    toast(`Text size ${fontSize}px`, undefined, 1200);
+    const cur = this.settings.zoom;
+    const zoom =
+      delta === 0 ? 100 : delta > 0 ? (ZOOMS.find((z) => z > cur) ?? cur) : ([...ZOOMS].reverse().find((z) => z < cur) ?? cur);
+    this.updateSettings({ zoom });
+    this.toolbar.refresh();
+    toast(`Zoom ${zoom}%`, undefined, 1200);
+  }
+
+  /** Docs: Ctrl+Shift+. / Ctrl+Shift+, grow or shrink the selected text. */
+  private stepFontSize(delta: number) {
+    const cur = parseInt((this.editor.getAttributes('textStyle').fontSize as string) || '', 10) || this.settings.fontSize;
+    const n = Math.max(6, Math.min(96, cur + delta));
+    const c = this.editor.chain().focus();
+    (n === this.settings.fontSize ? c.unsetFontSize() : c.setFontSize(`${n}px`)).run();
   }
 
   // ---------- Commands & keys ----------
@@ -861,6 +876,10 @@ export class App {
               d: () => void this.dictation.toggle(),
               b: () => this.editor.chain().focus().toggleBlockquote().run(),
               '+': () => this.zoom(1),
+              '>': () => this.stepFontSize(1),
+              '.': () => this.stepFontSize(1),
+              '<': () => this.stepFontSize(-1),
+              ',': () => this.stepFontSize(-1),
             } as Record<string, () => void>
           )[key] ?? null;
         } else if (key === 'escape' && this.dictation.state === 'listening') {

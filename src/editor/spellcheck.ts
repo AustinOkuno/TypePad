@@ -22,6 +22,8 @@ export interface SpellcheckOptions {
   isIgnored: (word: string) => boolean;
   /** Right-click on an underlined word. Return true when a menu was shown. */
   onContextMenu: (m: Misspelling, event: MouseEvent) => boolean;
+  /** Left-click inside an underlined word (Docs' suggestion card). */
+  onClickWord: (m: Misspelling) => void;
 }
 
 export const spellcheckKey = new PluginKey<DecorationSet>('spellcheck');
@@ -68,6 +70,7 @@ export const Spellcheck = Extension.create<SpellcheckOptions>({
       getSpeller: () => null,
       isIgnored: () => false,
       onContextMenu: () => false,
+      onClickWord: () => undefined,
     };
   },
   addCommands() {
@@ -171,6 +174,13 @@ export const Spellcheck = Extension.create<SpellcheckOptions>({
         },
         props: {
           decorations: (state) => spellcheckKey.getState(state),
+          handleClick: (view, pos, event) => {
+            if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return false;
+            const hit = misspellingAt(view.state, pos);
+            // Let the click place the cursor first, then show the card.
+            if (hit) setTimeout(() => opts.onClickWord(hit));
+            return false;
+          },
           handleDOMEvents: {
             contextmenu: (view: EditorView, event: MouseEvent) => {
               const hit = misspellingAt(view.state, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);

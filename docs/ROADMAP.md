@@ -28,6 +28,11 @@
   folder; blank new notes are dropped when you leave them. Austin tried seven themes and kept only
   Graphite, so there is no theme picker.
 
+## Done (Docs toolbar, v0.4)
+- Slim Docs toolbar (Austin's picks), title in the top bar, left-click
+  spelling card with a better-ranked top suggestion, colour/highlight/font/
+  size/align/line spacing saved as inline HTML in the Markdown, zoom.
+
 ## Done (version history)
 - Version history per note (Ctrl+Alt+Shift+H, like Docs) read from sync's git
   commits, following renames; preview marks changed lines; restore is a
