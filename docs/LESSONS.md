@@ -171,3 +171,18 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   read as clutter. Rule: one grid per folder, ordered by last edit, folders
   mixed with notes. Changing a default that is saved in settings needs a new
   key (`sortBy` became `homeSort`), or old saved values keep the old behavior.
+
+## 2026-12-13 Docs toolbar
+- **Never run prettier on this repo.** There is no prettier config; it
+  rewrote all of `app.ts` to double quotes. Edit by hand and keep the style.
+- **Styles Markdown can't hold go in as HTML, per paragraph.** `@tiptap/markdown`
+  parses HTML blocks through the schema (`generateJSON`), so a styled
+  paragraph rendered with `getHTMLFromFragment` round-trips losslessly, even
+  inside list items. Don't wrap only the span: Markdown inside an inline HTML
+  span is not parsed back.
+- **nspell's suggestion order is arbitrary** ("wrld" gave "weld" first). The
+  card shows only one fix, so `src/spell/rank.ts` re-ranks.
+- **Two quick Playwright clicks on the same spot are a double-click** and
+  select the word. Wait ~600 ms or click elsewhere between them.
+- **Native `<select>` menus follow the OS theme** (a white GTK list on Mint).
+  Use our own dropdown menus in themed UI.

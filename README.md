@@ -27,6 +27,9 @@ one folder, so they are never locked in.
 | New note / open a note | Ctrl+N / Ctrl+O |
 | Command palette (everything else lives here) | Ctrl+Shift+P or Alt+/ |
 | Bold, italic, underline | Ctrl+B, Ctrl+I, Ctrl+U |
+| Align left / center / right / justify | Ctrl+Shift+L / E / R / J |
+| Bigger / smaller text | Ctrl+Shift+. / Ctrl+Shift+, |
+| Zoom in / out / reset | Ctrl+= / Ctrl+- / Ctrl+0 |
 | Bullets, numbers, checklist | Ctrl+Shift+8, 7, 9 (or type `- `, `1. `, `[] `) |
 | Headings | Ctrl+Alt+1..3 (or type `# `) |
 | Link | Ctrl+K |
@@ -53,6 +56,17 @@ between tiles, Enter opens, Backspace goes up a folder. The list button switches
 between tiles and a compact list.
 
 The command palette also has **Today's note** and **Sort files by name**.
+
+## Writing
+The toolbar above the page has what you'd use in Google Docs: zoom, Normal
+text and headings, font, size, bold/italic/underline, text colour, highlight,
+alignment, line spacing, checklists, bullets, numbers, and a More menu
+(strikethrough, quote, code, link, clear formatting). The note's name sits
+top-left; click it to rename. A red underline marks a misspelling: click the
+word for the suggested fix, or right-click for every option.
+
+Notes stay Markdown. Formatting Markdown has no syntax for is kept as a short
+bit of HTML on that paragraph, which other Markdown apps also understand.
 
 ## Dictation
 Press Ctrl+Shift+D, talk, and press it again: your words appear at the cursor.

@@ -1,7 +1,7 @@
 {
   "name": "typepad",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,9 +16,14 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-heading": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-paragraph": "^3.35.2",
     "@tiptap/extension-task-item": "^3.35.2",
     "@tiptap/extension-task-list": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
     "@tiptap/extensions": "^3.35.2",
     "@tiptap/markdown": "^3.35.2",
     "@tiptap/pm": "^3.35.2",

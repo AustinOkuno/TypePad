@@ -7,6 +7,8 @@ export interface Settings {
   fontSize: number; // px
   lineWidth: 'narrow' | 'medium' | 'wide' | 'full';
   lineHeight: number;
+  /** Page zoom in the writing view, percent (Docs' zoom box). */
+  zoom: number;
   spellcheck: boolean;
   autocorrect: boolean;
   /** Personal dictionary: words added with right-click > Add to dictionary. */
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 16,
   lineWidth: 'medium',
   lineHeight: 1.7,
+  zoom: 100,
   spellcheck: true,
   autocorrect: true,
   customWords: [],
@@ -78,6 +81,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
   // Settings saved before the bundled font existed.
   if (out.fontFamily === '"DejaVu Sans Mono", monospace') out.fontFamily = FONT_CHOICES[0].value;
   out.fontSize = Math.min(32, Math.max(10, Math.round(out.fontSize)));
+  out.zoom = Math.min(200, Math.max(50, Math.round(out.zoom)));
   out.theme = 'dark'; // older versions had more themes
   if (out.homeLayout !== 'grid' && out.homeLayout !== 'list') out.homeLayout = 'grid';
   out.syncInterval = Math.min(240, Math.max(0, Math.round(out.syncInterval)));
@@ -93,4 +97,5 @@ export function applySettings(s: Settings, root: HTMLElement = document.document
   root.style.setProperty('--editor-size', `${s.fontSize}px`);
   root.style.setProperty('--editor-width', WIDTHS[s.lineWidth]);
   root.style.setProperty('--editor-line', String(s.lineHeight));
+  root.style.setProperty('--zoom', String(s.zoom / 100));
 }

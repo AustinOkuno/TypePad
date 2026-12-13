@@ -6,7 +6,7 @@ import { DictationController } from './dictation/controller';
 import { buildExtensions } from './editor/extensions';
 import { findMatches } from './editor/findReplace';
 import { applySettings, normalizeSettings, type Settings } from './settings';
-import { Bubble } from './ui/bubble';
+import { Toolbar, ZOOMS } from './ui/toolbar';
 import { h, icon, isMod } from './ui/dom';
 import { FindBar } from './ui/findbar';
 import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
@@ -45,7 +45,7 @@ export class App {
   private view: 'home' | 'editor' = 'home';
   private backBtn!: HTMLButtonElement;
   private findbar!: FindBar;
-  private bubble!: Bubble;
+  private toolbar!: Toolbar;
   dictation!: DictationController;
   private titleInput!: HTMLInputElement;
   private fitTitle() {
@@ -145,13 +145,18 @@ export class App {
     this.saveStateEl = h('span', { class: 'save-state' });
     this.wordsEl = h('button', { title: 'Word count (Ctrl+Shift+C)', onclick: () => this.showWordCount() });
     this.findbar = new FindBar(() => this.editor);
-    this.bubble = new Bubble(() => this.editor, () => void this.editLink());
+    this.toolbar = new Toolbar({
+      editor: () => this.editor,
+      baseSize: () => this.settings.fontSize,
+      zoom: () => this.settings.zoom,
+      setZoom: (zoom) => this.updateSettings({ zoom }),
+      run: (id) => this.commands().find((c) => c.id === id)?.run(),
+    });
     this.dictation = new DictationController(this.backend.dictation, () => this.editor);
 
     const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, editorEl));
     // The title sits top-left like a Google Doc's name; it grows with its text.
     this.titleInput.addEventListener('input', () => this.fitTitle());
-    scroller.addEventListener('scroll', () => this.bubble.update(), { passive: true });
     scroller.addEventListener('mousedown', (e) => {
       // Clicking the empty area below the text focuses the end of the note.
       if (e.target === scroller || (e.target as HTMLElement).classList.contains('page')) {
@@ -178,13 +183,13 @@ export class App {
         (this.syncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() })),
         this.saveStateEl,
       ),
+      h('div', { class: 'toolbar-wrap' }, this.toolbar.el),
       this.findbar.el,
       scroller,
       h('footer', { class: 'statusbar' }, this.dictation.el, this.wordsEl),
     );
     this.mainEl.hidden = true;
     this.root.append(this.home.el, this.mainEl);
-    document.body.append(this.bubble.el);
 
     this.editor = new Editor({
       element: editorEl,
@@ -197,12 +202,9 @@ export class App {
       content: '',
       // TypePad draws its own underlines; the webview's native spellcheck stays off.
       editorProps: { attributes: { spellcheck: 'false', 'aria-label': 'Note' } },
-      onUpdate: () => (this.spell.syncCard(), this.onEdit()),
-      onSelectionUpdate: () => (this.spell.syncCard(), this.bubble.update()),
-      onBlur: () => {
-        setTimeout(() => !this.bubble.el.matches(':hover') && this.bubble.hide());
-        void this.flush();
-      },
+      onUpdate: () => (this.spell.syncCard(), this.toolbar.refresh(), this.onEdit()),
+      onSelectionUpdate: () => (this.spell.syncCard(), this.toolbar.refresh()),
+      onBlur: () => void this.flush(),
     });
   }
 
@@ -281,7 +283,6 @@ export class App {
   showHome(folder = this.home.currentFolder, focusPath = '') {
     this.view = 'home';
     this.findbar.isOpen && this.findbar.close();
-    this.bubble.hide();
     this.mainEl.hidden = true;
     this.home.el.hidden = false;
     document.title = 'TypePad';
@@ -546,7 +547,6 @@ export class App {
 
   async print() {
     await this.flush();
-    this.bubble.hide();
     document.title = this.current ? stripExt(basename(this.current.path)) : 'TypePad';
     try {
       await this.backend.print();
@@ -712,10 +712,22 @@ export class App {
   }
 
 
+  /** Ctrl+= / Ctrl+- step through the toolbar's zoom levels; Ctrl+0 resets. */
   private zoom(delta: number) {
-    const fontSize = delta === 0 ? 16 : Math.min(32, Math.max(10, this.settings.fontSize + delta));
-    this.updateSettings({ fontSize });
-    toast(`Text size ${fontSize}px`, undefined, 1200);
+    const cur = this.settings.zoom;
+    const zoom =
+      delta === 0 ? 100 : delta > 0 ? (ZOOMS.find((z) => z > cur) ?? cur) : ([...ZOOMS].reverse().find((z) => z < cur) ?? cur);
+    this.updateSettings({ zoom });
+    this.toolbar.refresh();
+    toast(`Zoom ${zoom}%`, undefined, 1200);
+  }
+
+  /** Docs: Ctrl+Shift+. / Ctrl+Shift+, grow or shrink the selected text. */
+  private stepFontSize(delta: number) {
+    const cur = parseInt((this.editor.getAttributes('textStyle').fontSize as string) || '', 10) || this.settings.fontSize;
+    const n = Math.max(6, Math.min(96, cur + delta));
+    const c = this.editor.chain().focus();
+    (n === this.settings.fontSize ? c.unsetFontSize() : c.setFontSize(`${n}px`)).run();
   }
 
   // ---------- Commands & keys ----------
@@ -864,6 +876,10 @@ export class App {
               d: () => void this.dictation.toggle(),
               b: () => this.editor.chain().focus().toggleBlockquote().run(),
               '+': () => this.zoom(1),
+              '>': () => this.stepFontSize(1),
+              '.': () => this.stepFontSize(1),
+              '<': () => this.stepFontSize(-1),
+              ',': () => this.stepFontSize(-1),
             } as Record<string, () => void>
           )[key] ?? null;
         } else if (key === 'escape' && this.dictation.state === 'listening') {

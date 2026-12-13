@@ -7,6 +7,7 @@ import { FindReplace } from './findReplace';
 import { MarkdownPaste } from './markdownPaste';
 import { Autocorrect } from './autocorrect';
 import { Spellcheck, type SpellcheckOptions } from './spellcheck';
+import { styleExtensions } from './styles';
 
 /**
  * Google Docs shortcuts that TipTap does not provide out of the box.
@@ -63,9 +64,11 @@ export interface ExtensionOptions {
 export function buildExtensions(opts: ExtensionOptions = {}) {
   return [
     StarterKit.configure({
-      heading: { levels: [1, 2, 3, 4, 5, 6] },
+      heading: false, // styleExtensions() brings its own (and paragraph)
+      paragraph: false,
       link: { openOnClick: false, autolink: true, linkOnPaste: true },
     }),
+    ...styleExtensions(),
     TaskList,
     TaskItem.configure({ nested: true }),
     Placeholder.configure({ placeholder: opts.placeholder ?? 'Start writing…' }),
