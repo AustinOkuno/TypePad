@@ -62,7 +62,10 @@ input, select { font: inherit; color: inherit; }
 
 .scroller { flex: 1; overflow: auto; }
 .page { max-width: var(--editor-width); margin: 0 auto; padding: 24px 48px 40vh; }
-.title-input { width: 100%; border: 0; outline: none; background: none; font-family: var(--editor-font); font-size: calc(var(--editor-size) * 1.9); font-weight: 700; padding: 0; margin: 8px 0 16px; color: var(--text); }
+.title-input { min-width: 6ch; max-width: 50vw; border: 1px solid transparent; outline: none; background: none; font-family: var(--ui-font); font-size: 17px; font-weight: 500; padding: 3px 6px; border-radius: 6px; color: var(--text); text-overflow: ellipsis; }
+.title-input:hover { border-color: var(--border); }
+.title-input:focus { border-color: var(--accent); }
+.title-sep { color: var(--faint); margin: 0 2px 0 -2px; }
 .title-input::placeholder { color: var(--faint); }
 
 /* ---------- Editor ---------- */
@@ -192,7 +195,7 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
   .home, .topbar, .statusbar, .findbar, .bubble, .toast, .overlay, .menu { display: none !important; }
   .scroller { overflow: visible; }
   .page { max-width: none; padding: 0; }
-  .title-input, .ProseMirror { color: #000; }
+  .ProseMirror { color: #000; }
   .ProseMirror a, .ProseMirror li::marker { color: #000; }
   .ProseMirror code, .ProseMirror pre { background: #f2f2f2; }
   .ProseMirror blockquote { color: #333; border-color: #999; }
@@ -281,8 +284,16 @@ kbd { font: 11px var(--ui-font); padding: 1px 5px; border-radius: 4px; border: 1
 
 /* ---------- Writing view ---------- */
 .topbar { border-bottom: 1px solid transparent; }
-.back-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 6px; border-radius: var(--radius); color: var(--muted); max-width: 40vw; }
+.back-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px 5px 6px; border-radius: var(--radius); color: var(--muted); max-width: 40vw; }
 .back-btn:hover { background: var(--hover); color: var(--text); }
 .back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Theme picker ---------- */
+
+/* ---------- Spelling suggestion card (left-click a red word) ---------- */
+.spell-card { position: fixed; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.spell-card .spell-fix { padding: 4px 10px; border-radius: 8px; font-weight: 600; color: var(--text); }
+.spell-card .spell-fix:hover { background: var(--hover); }
+.spell-card .spell-none { padding: 4px 10px; color: var(--muted); }
+.spell-card .spell-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); }
+.spell-card .spell-icon:hover { background: var(--hover); color: var(--text); }

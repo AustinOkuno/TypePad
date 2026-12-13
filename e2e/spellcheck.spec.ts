@@ -45,6 +45,35 @@ test('misspelled words get a red underline and right-click suggestions', async (
   await expect(bad).toHaveCount(0);
 });
 
+test('left-click a red word: a Docs-style card offers the fix, Ignore and more', async ({ page }) => {
+  await newNote(page);
+  await page.keyboard.type('hello wrld today and teh end');
+  await page.locator('.spell-error', { hasText: 'wrld' }).click();
+  const card = page.locator('.spell-card');
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Change to “world”' }).click();
+  await expect(card).toBeHidden();
+  expect(await text(page)).toBe('hello world today and the end'); // autocorrect fixed "teh" already
+
+  await page.keyboard.press('End');
+  await page.keyboard.type(' zorbl ');
+  await page.locator('.spell-error', { hasText: 'zorbl' }).click();
+  await card.getByRole('button', { name: 'Ignore' }).click();
+  await expect(page.locator('.spell-error')).toHaveCount(0);
+
+  // Escape and typing elsewhere close it; "More options" opens the full menu.
+  await page.keyboard.press('End');
+  await page.keyboard.type('blorft. ');
+  await page.locator('.spell-error', { hasText: 'blorft' }).click();
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await page.waitForTimeout(600); // two quick clicks would be a double-click (selects the word)
+  await page.locator('.spell-error', { hasText: 'blorft' }).click();
+  await card.getByRole('button', { name: 'More options' }).click();
+  await expect(page.locator('.menu').getByRole('button', { name: 'Add to dictionary' })).toBeVisible();
+});
+
 test('add to dictionary is remembered, ignore is not', async ({ page }) => {
   await newNote(page);
   await page.keyboard.type('Okuno zorbl today');

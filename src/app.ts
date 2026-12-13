@@ -48,6 +48,9 @@ export class App {
   private bubble!: Bubble;
   dictation!: DictationController;
   private titleInput!: HTMLInputElement;
+  private fitTitle() {
+    this.titleInput.size = Math.max(8, this.titleInput.value.length + 1);
+  }
   private crumbs!: HTMLElement;
   private saveStateEl!: HTMLElement;
   private syncEl!: HTMLButtonElement;
@@ -131,6 +134,7 @@ export class App {
         this.focusEditorStart();
       } else if (e.key === 'Escape') {
         this.titleInput.value = this.current ? stripExt(basename(this.current.path)) : '';
+        this.fitTitle();
         this.focusEditorStart();
       }
     });
@@ -144,7 +148,9 @@ export class App {
     this.bubble = new Bubble(() => this.editor, () => void this.editLink());
     this.dictation = new DictationController(this.backend.dictation, () => this.editor);
 
-    const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, this.titleInput, editorEl));
+    const scroller = h('div', { class: 'scroller' }, h('div', { class: 'page' }, editorEl));
+    // The title sits top-left like a Google Doc's name; it grows with its text.
+    this.titleInput.addEventListener('input', () => this.fitTitle());
     scroller.addEventListener('scroll', () => this.bubble.update(), { passive: true });
     scroller.addEventListener('mousedown', (e) => {
       // Clicking the empty area below the text focuses the end of the note.
@@ -166,6 +172,8 @@ export class App {
           icon('back', 18),
           h('span', { class: 'back-label' }, 'Notes'),
         )),
+        h('span', { class: 'title-sep', 'aria-hidden': 'true' }, '/'),
+        this.titleInput,
         this.crumbs,
         (this.syncEl = h('button', { class: 'sync-state off', 'aria-label': 'Sync status', onclick: () => void this.syncNow() })),
         this.saveStateEl,
@@ -189,21 +197,12 @@ export class App {
       content: '',
       // TypePad draws its own underlines; the webview's native spellcheck stays off.
       editorProps: { attributes: { spellcheck: 'false', 'aria-label': 'Note' } },
-      onUpdate: () => this.onEdit(),
-      onSelectionUpdate: () => this.bubble.update(),
+      onUpdate: () => (this.spell.syncCard(), this.onEdit()),
+      onSelectionUpdate: () => (this.spell.syncCard(), this.bubble.update()),
       onBlur: () => {
         setTimeout(() => !this.bubble.el.matches(':hover') && this.bubble.hide());
         void this.flush();
       },
-    });
-    this.editor.view.dom.addEventListener('keydown', (e) => {
-      // Backspace at the very start of the note goes back to the title, like Docs' title field.
-      if ((e.key === 'Backspace' || e.key === 'ArrowUp') && this.editor.state.selection.empty && this.editor.state.selection.from <= 1) {
-        if (e.key === 'Backspace' && this.editor.state.doc.firstChild?.textContent) return;
-        e.preventDefault();
-        this.titleInput.focus();
-        this.titleInput.setSelectionRange(this.titleInput.value.length, this.titleInput.value.length);
-      }
     });
   }
 
@@ -247,6 +246,7 @@ export class App {
     this.loadIntoEditor(text);
     this.current = { path, saved: this.editor.getMarkdown() };
     this.titleInput.value = stripExt(basename(path));
+    this.fitTitle();
     this.updateBackLabel();
     this.setSaveState('saved');
     this.updateWords();
@@ -291,6 +291,7 @@ export class App {
 
   /** Save, then leave the note for the files screen (in the note's folder). */
   async goHome() {
+    this.spell.hideCard();
     let note = this.current;
     await this.flush();
     // A new note left blank shouldn't litter the files screen with "Untitled".
@@ -451,6 +452,7 @@ export class App {
     } catch (err) {
       toast(String(err));
       if (this.current) this.titleInput.value = stripExt(basename(this.current.path));
+      this.fitTitle();
       return;
     }
     if (this.settings.pinned.some((p) => p === from || p.startsWith(from + '/'))) {
@@ -459,6 +461,7 @@ export class App {
     if (this.current && (this.current.path === from || this.current.path.startsWith(from + '/'))) {
       this.current.path = to + this.current.path.slice(from.length);
       this.titleInput.value = stripExt(basename(this.current.path));
+      this.fitTitle();
       this.updateBackLabel();
       this.updateSettings({ lastOpened: this.current.path });
     }
