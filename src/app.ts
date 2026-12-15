@@ -584,7 +584,7 @@ export class App {
 
   private showSyncStatus(st: SyncStatus) {
     for (const el of [this.syncEl, this.homeSyncEl]) {
-      el.textContent = statusLabel(st);
+      el.textContent = statusLabel(st, this.sync?.info ?? null);
       el.className = `sync-state ${st.phase}`;
       el.title = statusDetail(st, this.sync?.info ?? null);
     }

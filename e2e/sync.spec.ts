@@ -92,3 +92,14 @@ test('changes from the other device load in, and text typed during a sync is nev
   });
   expect(copy).toBe('# From desktop\n');
 });
+
+test('without a sync URL the top bar says "Local only", never "Synced"', async ({ page }) => {
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Turn on sync' }).click();
+  await expect(settings.locator('.sync-line')).toHaveText(/^Local only/);
+  await page.keyboard.press('Escape');
+  const badge = page.locator('.home-bar .sync-state');
+  await expect(badge).toHaveText('Local only');
+  await expect(badge).toHaveAttribute('title', /No sync URL/);
+});

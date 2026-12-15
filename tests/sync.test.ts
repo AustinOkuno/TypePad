@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryBackend } from '../src/backend/memory';
 import type { SyncResult } from '../src/backend';
-import { FOCUS_THROTTLE_MS, SyncController, conflictCopyName, describe as describeResult, statusLabel, type SyncStatus } from '../src/sync';
+import { FOCUS_THROTTLE_MS, SyncController, conflictCopyName, describe as describeResult, statusDetail, statusLabel, type SyncStatus } from '../src/sync';
 
 const OK: SyncResult = { committed: true, changed: [], conflicts: [], pushed: true };
 
@@ -113,6 +113,16 @@ describe('SyncController', () => {
 });
 
 describe('sync helpers', () => {
+  it('never says "Synced" when this computer has no sync URL', () => {
+    const s: SyncStatus = { phase: 'idle', lastSynced: 1, message: '' };
+    const local = { gitInstalled: true, repo: true, remote: '', branch: 'main' };
+    expect(statusLabel(s, local)).toBe('Local only');
+    expect(statusDetail(s, local)).toContain('No sync URL');
+    const remote = { ...local, remote: 'git@github.com:me/notes.git' };
+    expect(statusLabel(s, remote)).toBe('Synced');
+    expect(statusDetail(s, remote)).toContain('with git@github.com:me/notes.git');
+  });
+
   it('names conflict copies next to the note, uniquely', () => {
     const d = new Date(2026, 11, 11, 9, 5);
     expect(conflictCopyName('Ideas/Plan.md', d, new Set())).toBe('Ideas/Plan (conflict 2026-12-11 09.05).md');
