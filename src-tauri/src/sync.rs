@@ -80,7 +80,21 @@ fn git_cmd(root: &Path, args: &[&str]) -> Command {
     if let Some(parent) = root.parent() {
         c.env("GIT_CEILING_DIRECTORIES", parent);
     }
+    no_console(&mut c);
     c
+}
+
+/// On Windows a GUI app that runs git gets a console window flashing up for
+/// every command (a dozen per sync). CREATE_NO_WINDOW stops that.
+fn no_console(c: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = c;
 }
 
 /// Run git with a timeout so a hung network call can never freeze sync.
@@ -166,8 +180,9 @@ pub fn friendly(stderr: &str) -> String {
 }
 
 pub fn git_installed() -> bool {
-    Command::new("git")
-        .arg("--version")
+    let mut c = Command::new("git");
+    no_console(&mut c);
+    c.arg("--version")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -395,13 +410,17 @@ pub fn sync(root: &Path, fs_lock: &Mutex<()>) -> Result<SyncResult, String> {
 }
 
 fn empty_tree(root: &Path) -> String {
+    // stdin is null, so this hashes an empty tree on every OS (no /dev/null,
+    // which Windows doesn't have).
     run(
         root,
-        &["hash-object", "-t", "tree", "/dev/null"],
+        &["hash-object", "-t", "tree", "--stdin"],
         LOCAL_TIMEOUT,
     )
+    .ok()
+    .filter(|o| o.ok && !o.text().is_empty())
     .map(|o| o.text())
-    .unwrap_or_else(|_| "4b825dc642cb6eb9a060e54bf8d69288fbee4904".into())
+    .unwrap_or_else(|| "4b825dc642cb6eb9a060e54bf8d69288fbee4904".into())
 }
 
 /// Rebase local commits onto `upstream`, resolving every conflict by keeping
@@ -629,6 +648,87 @@ mod tests {
             assert_eq!(read(root, "One.md"), "1\n");
             assert_eq!(read(root, "Two.md"), "2\n");
         }
+    }
+
+    fn bare(tmp: &Path) -> String {
+        let remote = tmp.join("remote.git");
+        fs::create_dir_all(&remote).unwrap();
+        assert!(
+            run(
+                &remote,
+                &["init", "-q", "--bare", "-b", "main"],
+                LOCAL_TIMEOUT
+            )
+            .unwrap()
+            .ok
+        );
+        remote.to_string_lossy().into_owned()
+    }
+
+    /// Desktop already has notes and syncs first; the laptop starts with its
+    /// own Welcome note (different text) and its own history.
+    #[test]
+    fn second_device_with_its_own_notes_joins() {
+        let tmp = tempfile::tempdir().unwrap();
+        let url = bare(tmp.path());
+        let (a, b, lock) = (tmp.path().join("a"), tmp.path().join("b"), Mutex::new(()));
+        notes::write_note(&a, "Welcome.md", "old welcome\n").unwrap();
+        notes::write_note(&a, "Work/Plan.md", "desk\n").unwrap();
+        setup(&a, &url).unwrap();
+        assert!(sync(&a, &lock).unwrap().pushed);
+        notes::write_note(&b, "Welcome.md", "new welcome\n").unwrap();
+        setup(&b, &url).unwrap();
+        let r = sync(&b, &lock).unwrap();
+        assert!(r.pushed, "{r:?}");
+        assert!(r.changed.contains(&"Work/Plan.md".to_string()), "{r:?}");
+        assert_eq!(read(&b, "Work/Plan.md"), "desk\n");
+        sync(&a, &lock).unwrap();
+        assert_eq!(read(&a, "Welcome.md"), read(&b, "Welcome.md"));
+    }
+
+    /// The laptop turns sync on first (pushing only its Welcome note), then
+    /// the desktop with years of notes joins.
+    #[test]
+    fn desktop_with_notes_joins_after_laptop() {
+        let tmp = tempfile::tempdir().unwrap();
+        let url = bare(tmp.path());
+        let (a, b, lock) = (tmp.path().join("a"), tmp.path().join("b"), Mutex::new(()));
+        notes::write_note(&b, "Welcome.md", "welcome\n").unwrap();
+        setup(&b, &url).unwrap();
+        sync(&b, &lock).unwrap();
+        notes::write_note(&a, "Welcome.md", "welcome\n").unwrap();
+        notes::write_note(&a, "Work/Plan.md", "desk\n").unwrap();
+        setup(&a, &url).unwrap();
+        assert!(sync(&a, &lock).unwrap().pushed);
+        let r = sync(&b, &lock).unwrap();
+        assert_eq!(r.changed, vec!["Work/Plan.md".to_string()]);
+    }
+
+    /// The GitHub repo was created with a README, so it isn't empty.
+    #[test]
+    fn remote_with_readme_works() {
+        let tmp = tempfile::tempdir().unwrap();
+        let seed = tmp.path().join("seed");
+        setup(&seed, "").unwrap();
+        notes::write_note(&seed, "README.md", "# notes\n").unwrap();
+        sync(&seed, &Mutex::new(())).unwrap();
+        let remote = tmp.path().join("remote.git");
+        let args = [
+            "clone",
+            "-q",
+            "--bare",
+            &seed.to_string_lossy(),
+            &remote.to_string_lossy(),
+        ]
+        .map(String::from);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        assert!(run(tmp.path(), &args, LOCAL_TIMEOUT).unwrap().ok);
+        let a = tmp.path().join("a");
+        notes::write_note(&a, "Plan.md", "x\n").unwrap();
+        setup(&a, &remote.to_string_lossy()).unwrap();
+        let r = sync(&a, &Mutex::new(())).unwrap();
+        assert!(r.pushed, "{r:?}");
+        assert_eq!(read(&a, "README.md"), "# notes\n");
     }
 
     #[test]

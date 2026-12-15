@@ -14,7 +14,9 @@ already on your computer, commits, pulls (`--rebase`) and pushes:
 - whenever you press **Ctrl+Alt+S** or click the status in the top bar.
 
 The top bar shows **Synced**, **Syncing…**, **Offline** or **Sync failed**
-(hover for details). It is hidden while sync is off.
+(hover for details). It is hidden while sync is off. **Local only** means no
+repo URL is saved on this computer: changes are kept in local history but
+never leave it. Paste the URL in Settings > Sync to fix that.
 
 ### Set up (first computer)
 

@@ -40,7 +40,7 @@ export function syncSection(d: SyncSectionDeps): HTMLElement {
     nowBtn.setAttribute('aria-disabled', String(!on));
     connect.textContent = on ? 'Save' : 'Turn on sync';
     const s = d.sync.status;
-    status.textContent = message ?? (on ? `${statusLabel(s)}${s.message ? `: ${s.message}` : ''}` : 'Off');
+    status.textContent = message ?? (on ? `${statusLabel(s, d.sync.info)}${s.message ? `: ${s.message}` : ''}` : 'Off');
     status.title = on ? statusDetail(s, d.sync.info) : '';
     status.className = `sync-line ${on ? s.phase : 'off'}`;
   };

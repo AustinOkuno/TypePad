@@ -186,3 +186,12 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   select the word. Wait ~600 ms or click elsewhere between them.
 - **Native `<select>` menus follow the OS theme** (a white GTK list on Mint).
   Use our own dropdown menus in themed UI.
+
+## 2026-12-15 Sync "did nothing" between Windows and Mint
+- **A status must never claim more than happened.** With no remote URL the
+  top bar said "Synced", so Austin believed both computers were syncing when
+  each only kept local history. Rule: name the weaker state plainly
+  ("Local only") and say in the tooltip how to fix it.
+- **Windows GUI apps flash a console for every child process.** Spawn git
+  with `CREATE_NO_WINDOW` (`no_console` in `sync.rs`), and don't pass Unix
+  paths like `/dev/null` to git (use `--stdin` with null stdin).

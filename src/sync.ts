@@ -109,7 +109,9 @@ export function describe(r: SyncResult): string {
 }
 
 /** Short label for the top bar. */
-export function statusLabel(s: SyncStatus): string {
+export function statusLabel(s: SyncStatus, info: SyncInfo | null = null): string {
+  // Without a remote nothing leaves this computer: never call that "Synced".
+  if (info?.repo && !info.remote && s.phase === 'idle') return 'Local only';
   switch (s.phase) {
     case 'off':
       return '';
@@ -127,7 +129,10 @@ export function statusLabel(s: SyncStatus): string {
 /** Tooltip for the top bar. */
 export function statusDetail(s: SyncStatus, info: SyncInfo | null): string {
   const when = s.lastSynced ? `Last synced ${new Date(s.lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Not synced yet';
-  const where = info?.remote ? ` with ${info.remote}` : ' (local history only)';
+  const where = info?.remote ? ` with ${info.remote}` : '';
+  if (info?.repo && !info.remote && s.phase === 'idle') {
+    return 'No sync URL on this computer: notes stay here (local history only).\nPaste the repo URL in Settings > Sync to sync with your other devices.';
+  }
   const lines = [s.phase === 'idle' ? when + where : s.message || when, s.phase === 'idle' && s.message ? s.message : '', 'Click to sync now'];
   return lines.filter(Boolean).join('\n');
 }
