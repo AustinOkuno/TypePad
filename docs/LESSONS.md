@@ -195,3 +195,15 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
 - **Windows GUI apps flash a console for every child process.** Spawn git
   with `CREATE_NO_WINDOW` (`no_console` in `sync.rs`), and don't pass Unix
   paths like `/dev/null` to git (use `--stdin` with null stdin).
+
+## 2026-12-16 Windows froze during sync
+- **The console-flash fix never reached Austin.** The installer upload after
+  the merge failed (artifact quota), so his Windows build was still the old
+  one. Rule: after merging a native fix, check that "Build installers"
+  produced artifacts for that commit before telling Austin it's fixed.
+  PR builds no longer upload installers, and artifacts expire after 14 days.
+- **Plain `fn` Tauri commands run on the UI thread.** A save that waited for
+  the sync's file lock froze the window. Rule: file and git commands use
+  `#[tauri::command(async)]` or `async fn` + `spawn_blocking`.
+- A test (`every_spawned_process_hides_its_console`) fails if any
+  `Command::new` skips `no_console`.

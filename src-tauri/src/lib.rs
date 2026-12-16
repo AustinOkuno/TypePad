@@ -30,51 +30,56 @@ impl AppState {
 
 type Res<T> = Result<T, String>;
 
+// File commands use `command(async)` so they run on a worker thread, not the
+// UI thread: a save that waits for the sync's file lock (git rewriting the
+// folder) must never freeze the window. Plain `fn` commands run on the main
+// thread in Tauri v2.
+
 #[tauri::command]
 fn notes_dir(s: State<AppState>) -> String {
     s.root().to_string_lossy().into_owned()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_tree(s: State<AppState>) -> Res<Vec<notes::Entry>> {
     notes::list_tree(&s.root())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn read_note(s: State<AppState>, path: String) -> Res<String> {
     notes::read_note(&s.root(), &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn write_note(s: State<AppState>, path: String, content: String) -> Res<()> {
     let _g = s.fs();
     notes::write_note(&s.root(), &path, &content)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_folder(s: State<AppState>, path: String) -> Res<()> {
     let _g = s.fs();
     notes::create_folder(&s.root(), &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_entry(s: State<AppState>, from: String, to: String) -> Res<()> {
     let _g = s.fs();
     notes::rename_entry(&s.root(), &from, &to)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn trash_entry(s: State<AppState>, path: String) -> Res<String> {
     let _g = s.fs();
     notes::trash_entry(&s.root(), &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn search_notes(s: State<AppState>, query: String) -> Res<Vec<notes::SearchHit>> {
     notes::search(&s.root(), &query)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn note_previews(
     s: State<AppState>,
     paths: Vec<String>,
@@ -82,12 +87,12 @@ fn note_previews(
     notes::previews(&s.root(), &paths, 400)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn load_settings(s: State<AppState>) -> Map<String, Value> {
     settings::load(&s.settings_file)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_settings(s: State<AppState>, settings: Map<String, Value>) -> Res<()> {
     settings::save(&s.settings_file, &settings)?;
     *s.notes_root.lock().unwrap() = notes_root_from(&settings, &s.default_root);

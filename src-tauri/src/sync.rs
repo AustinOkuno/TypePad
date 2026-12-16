@@ -56,6 +56,7 @@ impl Out {
 
 fn git_cmd(root: &Path, args: &[&str]) -> Command {
     let mut c = Command::new("git");
+    no_console(&mut c);
     c.current_dir(root)
         .args([
             "-c",
@@ -80,7 +81,6 @@ fn git_cmd(root: &Path, args: &[&str]) -> Command {
     if let Some(parent) = root.parent() {
         c.env("GIT_CEILING_DIRECTORIES", parent);
     }
-    no_console(&mut c);
     c
 }
 
@@ -769,6 +769,39 @@ mod tests {
         );
         assert!(friendly("git@github.com: Permission denied (publickey).").contains("sign in"));
         assert_eq!(friendly("hint: x\nfatal: boom\n"), "fatal: boom");
+    }
+
+    /// On Windows every process spawned without CREATE_NO_WINDOW flashes a
+    /// console and steals focus. Every spawn must go through `no_console`.
+    #[test]
+    fn every_spawned_process_hides_its_console() {
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for e in fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+        let needle = ["Command", "::new("].concat();
+        for f in files {
+            let src = fs::read_to_string(&f).unwrap();
+            for (i, _) in src.match_indices(&needle) {
+                let after: String = src[i..].lines().take(3).collect();
+                assert!(
+                    after.contains("no_console"),
+                    "{} spawns a process without no_console",
+                    f.display()
+                );
+            }
+        }
     }
 
     #[test]
