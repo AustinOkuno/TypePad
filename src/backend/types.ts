@@ -53,6 +53,8 @@ export interface SyncResult {
 export interface Backend {
   readonly kind: 'tauri' | 'memory';
   notesDir(): Promise<string>;
+  /** False when the notes folder was moved, renamed or deleted outside TypePad. */
+  notesDirExists(): Promise<boolean>;
   listTree(): Promise<Entry[]>;
   readNote(path: string): Promise<string>;
   writeNote(path: string, content: string): Promise<void>;

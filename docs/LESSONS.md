@@ -218,3 +218,9 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   notes (trash is a move), so a commit, pull or push that removes 5+ notes
   and more than half of them is a bug: sync now refuses it and leaves both
   computers untouched.
+- **The real cause was a moved folder.** Austin moved the notes folder in the
+  file manager; TypePad silently created an empty one at the old path, which
+  looked like every note was gone. Rule: when a folder TypePad used before
+  is missing, ask where it went (`askMissingFolder`), never start empty.
+- Ask for `git log`/`git show --stat` output before assuming sync deleted
+  anything: here git showed all 23 notes intact within one round trip.

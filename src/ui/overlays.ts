@@ -75,6 +75,34 @@ export function showInfo(title: string, body: HTMLElement) {
   (dlg.querySelector('.btn.primary') as HTMLElement).focus();
 }
 
+/**
+ * The notes folder isn't where TypePad left it (moved or renamed in the file
+ * manager). Ask, instead of quietly starting an empty folder that looks like
+ * every note is gone.
+ */
+export function askMissingFolder(path: string): Promise<'pick' | 'new'> {
+  return new Promise((resolve) => {
+    const done = (v: 'pick' | 'new') => {
+      closeOverlay();
+      resolve(v);
+    };
+    const dlg = h(
+      'div',
+      { class: 'dialog missing-folder', tabindex: '-1', role: 'dialog', 'aria-label': 'Notes folder not found' },
+      h('h2', {}, 'Notes folder not found'),
+      h('p', {}, 'Your notes were in ', h('code', {}, path), ', but that folder isn’t there anymore. If you moved or renamed it, show TypePad where it is now. Your notes are fine.'),
+      h(
+        'div',
+        { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => done('new') }, 'Start a new empty folder'),
+        h('button', { class: 'btn primary', onclick: () => done('pick') }, 'Find my notes folder…'),
+      ),
+    );
+    showOverlay(dlg, () => resolve('pick'));
+    (dlg.querySelector('.btn.primary') as HTMLElement).focus();
+  });
+}
+
 // ---------- Palette ----------
 
 export interface PaletteItem {
