@@ -9,6 +9,8 @@ interface Store {
   files: Record<string, { content: string; modified: number }>;
   dirs: string[];
   settings: Record<string, unknown>;
+  /** Simulates a notes folder that was moved away (for tests). */
+  dirMissing?: boolean;
   /** Simulated git sync: set once sync is set up. */
   sync?: { remote: string };
   /** Simulated history: previous contents per path, oldest first. */
@@ -55,6 +57,10 @@ export class MemoryBackend implements Backend {
 
   async notesDir() {
     return '(browser storage)';
+  }
+
+  async notesDirExists() {
+    return !this.store.dirMissing;
   }
 
   async listTree(): Promise<Entry[]> {

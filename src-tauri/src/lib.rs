@@ -40,6 +40,11 @@ fn notes_dir(s: State<AppState>) -> String {
     s.root().to_string_lossy().into_owned()
 }
 
+#[tauri::command]
+fn notes_dir_exists(s: State<AppState>) -> bool {
+    s.root().is_dir()
+}
+
 #[tauri::command(async)]
 fn list_tree(s: State<AppState>) -> Res<Vec<notes::Entry>> {
     notes::list_tree(&s.root())
@@ -184,6 +189,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             notes_dir,
+            notes_dir_exists,
             list_tree,
             read_note,
             write_note,

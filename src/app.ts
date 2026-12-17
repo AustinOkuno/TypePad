@@ -9,7 +9,7 @@ import { applySettings, normalizeSettings, type Settings } from './settings';
 import { Toolbar, ZOOMS } from './ui/toolbar';
 import { h, icon, isMod } from './ui/dom';
 import { FindBar } from './ui/findbar';
-import { closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
+import { askMissingFolder, closeOverlay, hasOverlay, openPalette, promptText, showInfo, toast, type PaletteItem } from './ui/overlays';
 import { openSettings } from './ui/settingsPanel';
 import { Home } from './ui/home';
 import { SyncController, conflictCopyName, statusDetail, statusLabel, type SyncStatus } from './sync';
@@ -72,9 +72,16 @@ export class App {
   constructor(private backend: Backend, private root: HTMLElement) {}
 
   async start() {
-    this.settings = normalizeSettings(await this.backend.loadSettings().catch(() => ({})));
+    const raw = await this.backend.loadSettings().catch(() => ({}));
+    this.settings = normalizeSettings(raw);
     applySettings(this.settings);
     this.notesDir = await this.backend.notesDir();
+    // Used before, but the folder is gone: it was moved or renamed. Ask where
+    // it is rather than creating an empty one that looks like lost notes.
+    const usedBefore = Object.keys(raw).length > 0;
+    if (usedBefore && !(await this.backend.notesDirExists().catch(() => true))) {
+      if ((await askMissingFolder(this.notesDir)) === 'pick' && (await this.pickNotesFolder())) return;
+    }
     this.buildDom();
     this.bindKeys();
     void this.spell.load().catch((e) => console.error('spellcheck dictionary failed to load', e));
@@ -698,19 +705,26 @@ export class App {
           showHelp: () => this.showSyncHelp(),
         }),
       ],
-      pickFolder: async () => {
-        const { open } = await import('@tauri-apps/plugin-dialog');
-        const picked = await open({ directory: true, title: 'Choose your notes folder', defaultPath: this.notesDir });
-        if (typeof picked !== 'string') return;
-        await this.flush();
-        clearTimeout(this.settingsTimer);
-        this.settings = { ...this.settings, notesDir: picked, lastOpened: '', lastFolder: '' };
-        await this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
-        location.reload();
-      },
+      pickFolder: async () => void (await this.pickNotesFolder()),
     });
   }
 
+
+  /** Choose the notes folder, then reload. False if cancelled. */
+  async pickNotesFolder(): Promise<boolean> {
+    let picked: unknown = null;
+    if (this.backend.kind === 'tauri') {
+      const { open } = await import('@tauri-apps/plugin-dialog');
+      picked = await open({ directory: true, title: 'Choose your notes folder', defaultPath: this.notesDir });
+    }
+    if (typeof picked !== 'string') return false;
+    await this.flush();
+    clearTimeout(this.settingsTimer);
+    this.settings = { ...this.settings, notesDir: picked, lastOpened: '', lastFolder: '' };
+    await this.backend.saveSettings(this.settings as unknown as Record<string, unknown>);
+    location.reload();
+    return true;
+  }
 
   /** Ctrl+= / Ctrl+- step through the toolbar's zoom levels; Ctrl+0 resets. */
   private zoom(delta: number) {

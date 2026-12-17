@@ -16,7 +16,15 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const LOCAL_TIMEOUT: Duration = Duration::from_secs(30);
+/// Local git commands never hang (git fails fast on locks), so this only has
+/// to stop a truly stuck process. It must be long: killing `git rebase`
+/// halfway leaves the folder showing only part of the notes. A 30 second
+/// limit did exactly that to a big first sync on Windows (2026-12-16).
+const LOCAL_TIMEOUT: Duration = Duration::from_secs(600);
+/// Refuse to commit, pull in or push a change that removes at least this
+/// many notes *and* more than half of them. Nothing in TypePad deletes
+/// notes (trash is a move), so that only happens when something went wrong.
+const MASS_DELETE_MIN: usize = 5;
 const NET_TIMEOUT: Duration = Duration::from_secs(90);
 const PUSH_ATTEMPTS: usize = 3;
 const GITIGNORE: &str = "# TypePad temp files\n.*.typepad-tmp\n";
@@ -293,6 +301,35 @@ fn ensure_identity(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// A previous sync was interrupted (app killed, git killed): abort the
+/// half-done rebase, which restores the exact pre-sync files. Never commit
+/// on top of a half-done rebase: that would record missing notes as deleted.
+fn recover_interrupted(root: &Path) -> Result<(), String> {
+    let lock = root.join(".git").join("index.lock");
+    if lock.exists() {
+        // Left behind by a killed git. Only TypePad runs git here, and only
+        // one sync at a time, so an old lock is stale.
+        let old = fs::metadata(&lock)
+            .and_then(|m| m.modified())
+            .map(|t| t.elapsed().unwrap_or_default() > Duration::from_secs(30))
+            .unwrap_or(true);
+        if old || rebase_in_progress(root) {
+            let _ = fs::remove_file(&lock);
+        }
+    }
+    if rebase_in_progress(root) {
+        let _ = run(root, &["rebase", "--abort"], LOCAL_TIMEOUT);
+        if rebase_in_progress(root) {
+            return Err(
+                "Sync stopped safely: a previous sync was interrupted and couldn't be undone. \
+                        Your notes are in the folder's history; ask for help restoring them"
+                    .into(),
+            );
+        }
+    }
+    Ok(())
+}
+
 fn rebase_in_progress(root: &Path) -> bool {
     let g = root.join(".git");
     g.join("rebase-merge").exists() || g.join("rebase-apply").exists()
@@ -313,12 +350,49 @@ fn z_list(out: &Out) -> Vec<String> {
         .collect()
 }
 
+fn count_files(root: &Path, tree: &str) -> Result<usize, String> {
+    Ok(z_list(&local(root, &["ls-tree", "-r", "-z", "--name-only", tree])?).len())
+}
+
+/// How many files `to` deletes compared with `from`, if that is a mass
+/// deletion (see MASS_DELETE_MIN). `to` = None compares with the index.
+fn mass_deletion(root: &Path, from: &str, to: Option<&str>) -> Result<Option<usize>, String> {
+    let total = count_files(root, from)?;
+    let mut args = vec![
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--diff-filter=D",
+    ];
+    match to {
+        Some(t) => args.extend([from, t]),
+        None => args.extend(["--cached", from]),
+    }
+    args.push("--");
+    let deleted = z_list(&local(root, &args)?).len();
+    Ok((deleted >= MASS_DELETE_MIN && deleted * 2 > total).then_some(deleted))
+}
+
+fn mass_delete_error(n: usize, what: &str) -> String {
+    format!(
+        "Sync paused to protect your notes: {what} would remove {n} notes. Nothing was changed. \
+         Your notes are safe in the folder's history; ask for help restoring them"
+    )
+}
+
 /// Commit everything in the folder. Returns true if there was anything to commit.
 fn commit_all(root: &Path) -> Result<bool, String> {
     local(root, &["add", "-A"])?;
     let status = local(root, &["status", "--porcelain", "-z"])?;
     if status.stdout.is_empty() {
         return Ok(false);
+    }
+    if rev(root, "HEAD").is_some() {
+        if let Some(n) = mass_deletion(root, "HEAD", None)? {
+            let _ = run(root, &["reset", "-q"], LOCAL_TIMEOUT);
+            return Err(mass_delete_error(n, "this computer's notes folder"));
+        }
     }
     let msg = format!("TypePad sync from {}", hostname());
     local(root, &["commit", "-q", "--no-verify", "-m", &msg])?;
@@ -337,11 +411,7 @@ pub fn sync(root: &Path, fs_lock: &Mutex<()>) -> Result<SyncResult, String> {
     let mut result = SyncResult::default();
     {
         let _g = fs_lock.lock().unwrap_or_else(|e| e.into_inner());
-        if rebase_in_progress(root) {
-            // A previous sync was interrupted (app killed). Abort restores the
-            // exact pre-sync state, so nothing is lost; this sync redoes it.
-            let _ = run(root, &["rebase", "--abort"], LOCAL_TIMEOUT);
-        }
+        recover_interrupted(root)?;
         ensure_identity(root)?;
         result.committed = commit_all(root)?;
     }
@@ -362,6 +432,13 @@ pub fn sync(root: &Path, fs_lock: &Mutex<()>) -> Result<SyncResult, String> {
                 Some(_) => result.conflicts.extend(rebase_onto(root, &remote_ref)?),
             }
             let after = rev(root, "HEAD");
+            if let (Some(b), Some(_)) = (&before, &after) {
+                if let Some(n) = mass_deletion(root, b, Some("HEAD"))? {
+                    // Put this computer back exactly as it was.
+                    local(root, &["reset", "-q", "--hard", b])?;
+                    return Err(mass_delete_error(n, "the other computer's changes"));
+                }
+            }
             if before != after {
                 let range_from = before.unwrap_or_else(|| empty_tree(root));
                 let diff = local(
@@ -379,6 +456,11 @@ pub fn sync(root: &Path, fs_lock: &Mutex<()>) -> Result<SyncResult, String> {
             }
         } else if rev(root, "HEAD").is_none() {
             break; // nothing anywhere yet
+        }
+        if rev(root, &remote_ref).is_some() {
+            if let Some(n) = mass_deletion(root, &remote_ref, Some("HEAD"))? {
+                return Err(mass_delete_error(n, "sending this computer's changes"));
+            }
         }
         let push = run(
             root,
@@ -729,6 +811,84 @@ mod tests {
         let r = sync(&a, &Mutex::new(())).unwrap();
         assert!(r.pushed, "{r:?}");
         assert_eq!(read(&a, "README.md"), "# notes\n");
+    }
+
+    fn ten_notes(root: &Path) {
+        for i in 0..10 {
+            notes::write_note(root, &format!("Note {i}.md"), &format!("text {i}\n")).unwrap();
+        }
+    }
+
+    /// The bug that hid Austin's notes: git killed halfway through a rebase
+    /// left the folder showing only some notes. The next sync must restore
+    /// every note and finish, not commit the half-done state.
+    #[test]
+    fn interrupted_rebase_is_undone_not_committed() {
+        let w = world();
+        ten_notes(&w.a);
+        sync(&w.a, &w.lock).unwrap();
+        notes::write_note(&w.b, "Laptop.md", "hi\n").unwrap();
+        sync(&w.b, &w.lock).unwrap();
+        // Simulate the kill: start a rebase that stops halfway, and leave a lock.
+        notes::write_note(&w.a, "Note 0.md", "desk edit\n").unwrap();
+        local(&w.a, &["add", "-A"]).unwrap();
+        local(&w.a, &["commit", "-q", "-m", "x"]).unwrap();
+        local(&w.a, &["fetch", "-q", "origin"]).unwrap();
+        let _ = run(
+            &w.a,
+            &["rebase", "-q", "--exec", "false", "origin/main"],
+            LOCAL_TIMEOUT,
+        );
+        assert!(rebase_in_progress(&w.a));
+        fs::write(w.a.join(".git/index.lock"), "").unwrap();
+        let r = sync(&w.a, &w.lock).unwrap();
+        assert!(r.pushed, "{r:?}");
+        for i in 1..10 {
+            assert_eq!(read(&w.a, &format!("Note {i}.md")), format!("text {i}\n"));
+        }
+        assert_eq!(read(&w.a, "Note 0.md"), "desk edit\n");
+        assert_eq!(read(&w.a, "Laptop.md"), "hi\n");
+    }
+
+    #[test]
+    fn missing_notes_are_never_committed_or_sent() {
+        let w = world();
+        ten_notes(&w.a);
+        sync(&w.a, &w.lock).unwrap();
+        sync(&w.b, &w.lock).unwrap();
+        for i in 0..8 {
+            fs::remove_file(w.a.join(format!("Note {i}.md"))).unwrap();
+        }
+        let err = sync(&w.a, &w.lock).unwrap_err();
+        assert!(err.contains("remove 8 notes"), "{err}");
+        // Still recoverable on this computer, and the laptop keeps everything.
+        local(&w.a, &["checkout", "--", "."]).unwrap();
+        assert_eq!(read(&w.a, "Note 3.md"), "text 3\n");
+        sync(&w.b, &w.lock).unwrap();
+        assert_eq!(read(&w.b, "Note 3.md"), "text 3\n");
+        // Trashing a few notes (a move) and deleting a couple still syncs.
+        notes::trash_entry(&w.a, "Note 1.md").unwrap();
+        fs::remove_file(w.a.join("Note 2.md")).unwrap();
+        assert!(sync(&w.a, &w.lock).unwrap().pushed);
+    }
+
+    #[test]
+    fn a_mass_deletion_from_the_other_device_is_refused() {
+        let w = world();
+        ten_notes(&w.a);
+        sync(&w.a, &w.lock).unwrap();
+        sync(&w.b, &w.lock).unwrap();
+        // Something outside TypePad pushes a commit that deletes everything.
+        for i in 0..10 {
+            fs::remove_file(w.a.join(format!("Note {i}.md"))).unwrap();
+        }
+        local(&w.a, &["add", "-A"]).unwrap();
+        local(&w.a, &["commit", "-q", "-m", "oops"]).unwrap();
+        local(&w.a, &["push", "-q", "origin", "HEAD:refs/heads/main"]).unwrap();
+        let err = sync(&w.b, &w.lock).unwrap_err();
+        assert!(err.contains("Sync paused"), "{err}");
+        assert_eq!(read(&w.b, "Note 5.md"), "text 5\n");
+        assert!(!rebase_in_progress(&w.b));
     }
 
     #[test]
