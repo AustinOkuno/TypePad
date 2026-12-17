@@ -207,3 +207,14 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   `#[tauri::command(async)]` or `async fn` + `spawn_blocking`.
 - A test (`every_spawned_process_hides_its_console`) fails if any
   `Command::new` skips `no_console`.
+
+## 2026-12-17 Notes went missing after the first Windows + Mint sync
+- **Never kill git while it rewrites the working tree.** A 30 s timeout on
+  `git rebase` could stop it halfway, leaving the folder showing only part
+  of the notes. Local git now gets 10 minutes, a stale `index.lock` is
+  cleared, and sync refuses to continue if an interrupted rebase can't be
+  undone.
+- **Guard against mass deletion at every step.** Nothing in TypePad deletes
+  notes (trash is a move), so a commit, pull or push that removes 5+ notes
+  and more than half of them is a bug: sync now refuses it and leaves both
+  computers untouched.
