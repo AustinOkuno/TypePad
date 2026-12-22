@@ -224,3 +224,13 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   is missing, ask where it went (`askMissingFolder`), never start empty.
 - Ask for `git log`/`git show --stat` output before assuming sync deleted
   anything: here git showed all 23 notes intact within one round trip.
+
+## 2026-12-22 Moved notes folder looked empty again
+- **The "not found" check only ran at launch, and the app recreated the
+  folder.** Austin renamed `projects` to `Projects` with TypePad open; the
+  next window focus listed the old path, and `list_tree` ran
+  `create_dir_all`, so at the next launch the old path existed (empty) and no
+  prompt appeared. Rule: Rust commands never create the notes folder
+  (`existing_root`), only `create_notes_dir` does (first run, or the user
+  chooses a new folder). The app checks on focus too, and also asks when a
+  folder that had notes (`notesSeen`) is suddenly empty.

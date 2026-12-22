@@ -63,6 +63,11 @@ export class MemoryBackend implements Backend {
     return !this.store.dirMissing;
   }
 
+  async createNotesDir() {
+    this.store.dirMissing = false;
+    this.save();
+  }
+
   async listTree(): Promise<Entry[]> {
     const root: Entry[] = [];
     const dirNodes = new Map<string, Entry>();
@@ -91,6 +96,7 @@ export class MemoryBackend implements Backend {
   }
 
   async writeNote(path: string, content: string) {
+    if (this.store.dirMissing) throw new Error('Your notes folder is missing');
     const parent = dirname(path);
     if (parent && !this.store.dirs.includes(parent)) await this.createFolder(parent);
     const prev = this.store.files[path];

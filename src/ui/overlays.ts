@@ -80,7 +80,7 @@ export function showInfo(title: string, body: HTMLElement) {
  * manager). Ask, instead of quietly starting an empty folder that looks like
  * every note is gone.
  */
-export function askMissingFolder(path: string): Promise<'pick' | 'new'> {
+export function askMissingFolder(path: string, emptied = false): Promise<'pick' | 'new'> {
   return new Promise((resolve) => {
     const done = (v: 'pick' | 'new') => {
       closeOverlay();
@@ -90,7 +90,14 @@ export function askMissingFolder(path: string): Promise<'pick' | 'new'> {
       'div',
       { class: 'dialog missing-folder', tabindex: '-1', role: 'dialog', 'aria-label': 'Notes folder not found' },
       h('h2', {}, 'Notes folder not found'),
-      h('p', {}, 'Your notes were in ', h('code', {}, path), ', but that folder isn’t there anymore. If you moved or renamed it, show TypePad where it is now. Your notes are fine.'),
+      h(
+        'p',
+        {},
+        'Your notes were in ',
+        h('code', {}, path),
+        emptied ? ', but that folder is empty now.' : ', but that folder isn’t there anymore.',
+        ' If you moved or renamed it, show TypePad where it is now. Your notes are fine.',
+      ),
       h(
         'div',
         { class: 'actions' },

@@ -12,6 +12,9 @@ export class TauriBackend implements Backend {
   notesDirExists() {
     return invoke<boolean>('notes_dir_exists');
   }
+  createNotesDir() {
+    return invoke<void>('create_notes_dir');
+  }
   listTree() {
     return invoke<Entry[]>('list_tree');
   }
