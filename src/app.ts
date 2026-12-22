@@ -78,10 +78,15 @@ export class App {
     this.notesDir = await this.backend.notesDir();
     // Used before, but the folder is gone: it was moved or renamed. Ask where
     // it is rather than creating an empty one that looks like lost notes.
+    // The same goes for a folder that had notes and is now empty: something
+    // (an older TypePad, a save) recreated it after the move.
     const usedBefore = Object.keys(raw).length > 0;
-    if (usedBefore && !(await this.backend.notesDirExists().catch(() => true))) {
-      if ((await askMissingFolder(this.notesDir)) === 'pick' && (await this.pickNotesFolder())) return;
+    const exists = await this.backend.notesDirExists().catch(() => true);
+    const emptied = exists && this.settings.notesSeen === this.notesDir && !countNotes(await this.backend.listTree());
+    if ((usedBefore && !exists) || emptied) {
+      if ((await askMissingFolder(this.notesDir, emptied)) === 'pick' && (await this.pickNotesFolder())) return;
     }
+    if (!exists) await this.backend.createNotesDir();
     this.buildDom();
     this.bindKeys();
     void this.spell.load().catch((e) => console.error('spellcheck dictionary failed to load', e));
@@ -90,6 +95,7 @@ export class App {
       await this.backend.writeNote('Welcome.md', WELCOME);
       await this.refreshTree();
     }
+    if (this.allNotes().length && this.settings.notesSeen !== this.notesDir) this.updateSettings({ notesSeen: this.notesDir });
     // Like Docs: start on the files screen, in the folder you were last in.
     this.showHome(this.settings.lastFolder);
     addEventListener('focus', () => this.onWindowFocus());
@@ -374,7 +380,20 @@ export class App {
     this.wordsEl.textContent = `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`;
   }
 
+  private askingForFolder = false;
+
   private async onWindowFocus() {
+    // Moved away in the file manager while TypePad was open: ask, and never
+    // save into (or sync) a recreated empty folder.
+    if (!(await this.backend.notesDirExists().catch(() => true))) {
+      if (this.askingForFolder) return;
+      this.askingForFolder = true;
+      await this.flush().catch(() => {});
+      const choice = await askMissingFolder(this.notesDir);
+      this.askingForFolder = false;
+      if (choice === 'pick' && (await this.pickNotesFolder())) return;
+      await this.backend.createNotesDir();
+    }
     void this.sync?.run('focus');
     // Pick up changes made outside TypePad (sync, another editor).
     await this.refreshTree();
@@ -913,4 +932,9 @@ export class App {
       true,
     );
   }
+}
+
+/** Notes anywhere in the tree (hidden folders like .trash are already left out). */
+function countNotes(entries: Entry[]): number {
+  return entries.reduce((n, e) => n + (e.isDir ? countNotes(e.children ?? []) : 1), 0);
 }

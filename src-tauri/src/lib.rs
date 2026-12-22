@@ -23,6 +23,20 @@ impl AppState {
     fn root(&self) -> PathBuf {
         self.notes_root.lock().unwrap().clone()
     }
+    /// The notes folder, for commands that write into it. Never recreates a
+    /// missing folder: when Austin moves it in the file manager, a silently
+    /// recreated empty folder looks exactly like every note was deleted.
+    fn existing_root(&self) -> Res<PathBuf> {
+        let root = self.root();
+        if root.is_dir() {
+            Ok(root)
+        } else {
+            Err(format!(
+                "Your notes folder isn't at {} anymore. Choose where it is in Settings > Notes folder",
+                root.display()
+            ))
+        }
+    }
     fn fs(&self) -> std::sync::MutexGuard<'_, ()> {
         self.fs_lock.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -45,9 +59,19 @@ fn notes_dir_exists(s: State<AppState>) -> bool {
     s.root().is_dir()
 }
 
+/// Create the notes folder: first run, or "Start a new empty folder".
+#[tauri::command]
+fn create_notes_dir(s: State<AppState>) -> Res<()> {
+    std::fs::create_dir_all(s.root()).map_err(|e| e.to_string())
+}
+
 #[tauri::command(async)]
 fn list_tree(s: State<AppState>) -> Res<Vec<notes::Entry>> {
-    notes::list_tree(&s.root())
+    let root = s.root();
+    if !root.is_dir() {
+        return Ok(Vec::new());
+    }
+    notes::list_tree(&root)
 }
 
 #[tauri::command(async)]
@@ -58,25 +82,25 @@ fn read_note(s: State<AppState>, path: String) -> Res<String> {
 #[tauri::command(async)]
 fn write_note(s: State<AppState>, path: String, content: String) -> Res<()> {
     let _g = s.fs();
-    notes::write_note(&s.root(), &path, &content)
+    notes::write_note(&s.existing_root()?, &path, &content)
 }
 
 #[tauri::command(async)]
 fn create_folder(s: State<AppState>, path: String) -> Res<()> {
     let _g = s.fs();
-    notes::create_folder(&s.root(), &path)
+    notes::create_folder(&s.existing_root()?, &path)
 }
 
 #[tauri::command(async)]
 fn rename_entry(s: State<AppState>, from: String, to: String) -> Res<()> {
     let _g = s.fs();
-    notes::rename_entry(&s.root(), &from, &to)
+    notes::rename_entry(&s.existing_root()?, &from, &to)
 }
 
 #[tauri::command(async)]
 fn trash_entry(s: State<AppState>, path: String) -> Res<String> {
     let _g = s.fs();
-    notes::trash_entry(&s.root(), &path)
+    notes::trash_entry(&s.existing_root()?, &path)
 }
 
 #[tauri::command(async)]
@@ -190,6 +214,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             notes_dir,
             notes_dir_exists,
+            create_notes_dir,
             list_tree,
             read_note,
             write_note,

@@ -19,6 +19,8 @@ export interface Settings {
   /** Folder the files screen was last showing ('' = top). */
   lastFolder: string;
   notesDir: string; // empty = default (~/Documents/TypePad)
+  /** Notes folder that last had notes in it: if it is later empty or gone, the folder was moved. */
+  notesSeen: string;
   lastOpened: string;
   /** Notes pinned to the top of their folder, in pin order. */
   pinned: string[];
@@ -54,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   homeLayout: 'grid',
   lastFolder: '',
   notesDir: '',
+  notesSeen: '',
   lastOpened: '',
   pinned: [],
   homeSort: 'modified',

@@ -55,6 +55,8 @@ export interface Backend {
   notesDir(): Promise<string>;
   /** False when the notes folder was moved, renamed or deleted outside TypePad. */
   notesDirExists(): Promise<boolean>;
+  /** Create the notes folder (first run, or the user chose a new empty one). */
+  createNotesDir(): Promise<void>;
   listTree(): Promise<Entry[]>;
   readNote(path: string): Promise<string>;
   writeNote(path: string, content: string): Promise<void>;
