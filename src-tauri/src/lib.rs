@@ -1,3 +1,4 @@
+mod clipboard;
 mod dictation;
 mod history;
 mod notes;
@@ -83,6 +84,23 @@ fn read_note(s: State<AppState>, path: String) -> Res<String> {
 fn write_note(s: State<AppState>, path: String, content: String) -> Res<()> {
     let _g = s.fs();
     notes::write_note(&s.existing_root()?, &path, &content)
+}
+
+#[tauri::command(async)]
+fn read_image(s: State<AppState>, path: String) -> Res<String> {
+    notes::read_image(&s.root(), &path)
+}
+
+#[tauri::command(async)]
+fn write_image(s: State<AppState>, path: String, data: String) -> Res<()> {
+    let _g = s.fs();
+    notes::write_image(&s.existing_root()?, &path, &data)
+}
+
+/// Pictures on the clipboard, where the webview hides them (Linux).
+#[tauri::command(async)]
+fn clipboard_pictures(app: tauri::AppHandle) -> Res<Vec<String>> {
+    clipboard::pictures(&app)
 }
 
 #[tauri::command(async)]
@@ -218,6 +236,9 @@ pub fn run() {
             list_tree,
             read_note,
             write_note,
+            read_image,
+            write_image,
+            clipboard_pictures,
             create_folder,
             rename_entry,
             trash_entry,

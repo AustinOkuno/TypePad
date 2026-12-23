@@ -31,6 +31,8 @@ const DRAG_TYPE = 'text/typepad-path';
 /** Strip Markdown syntax so a tile shows the words, not the markup. */
 export function previewText(md: string): string {
   return md
+    .replace(/!\[([^\]]*)\]?(\([^)\n]*\)?)?/g, (_, alt) => alt || 'Picture')
+    .replace(/<img\b[^>]*>?/g, 'Picture')
     .split('\n')
     .map((l) =>
       l

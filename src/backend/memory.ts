@@ -8,6 +8,8 @@ const KEY = 'typepad.memory.v1';
 interface Store {
   files: Record<string, { content: string; modified: number }>;
   dirs: string[];
+  /** Pictures as base64. Not listed: the files screen shows only notes. */
+  images?: Record<string, string>;
   settings: Record<string, unknown>;
   /** Simulates a notes folder that was moved away (for tests). */
   dirMissing?: boolean;
@@ -107,6 +109,26 @@ export class MemoryBackend implements Backend {
     }
     this.store.files[path] = { content, modified: Date.now() };
     this.save();
+  }
+
+  async readImage(path: string) {
+    const data = this.store.images?.[path];
+    if (!data) throw new Error(`Not found: ${path}`);
+    const ext = path.split('.').pop()!.toLowerCase();
+    return `data:image/${{ jpg: 'jpeg', svg: 'svg+xml' }[ext] ?? ext};base64,${data}`;
+  }
+
+  async writeImage(path: string, data: string) {
+    if (this.store.dirMissing) throw new Error('Your notes folder is missing');
+    const images = (this.store.images ??= {});
+    if (images[path]) throw new Error(`Already exists: ${path}`);
+    images[path] = data;
+    this.save();
+  }
+
+  /** Browsers put pictures in the paste event itself. */
+  async clipboardPictures(): Promise<string[]> {
+    return [];
   }
 
   async noteHistory(path: string): Promise<NoteVersion[]> {

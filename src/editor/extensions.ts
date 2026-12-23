@@ -8,6 +8,7 @@ import { MarkdownPaste } from './markdownPaste';
 import { Autocorrect } from './autocorrect';
 import { Spellcheck, type SpellcheckOptions } from './spellcheck';
 import { styleExtensions } from './styles';
+import { Pictures, type PictureSource } from './images';
 
 /**
  * Google Docs shortcuts that TipTap does not provide out of the box.
@@ -59,6 +60,7 @@ export interface ExtensionOptions {
   smartPunctuation?: () => boolean;
   autocorrect?: () => boolean;
   spellcheck?: Partial<SpellcheckOptions>;
+  pictures?: PictureSource;
 }
 
 export function buildExtensions(opts: ExtensionOptions = {}) {
@@ -80,5 +82,6 @@ export function buildExtensions(opts: ExtensionOptions = {}) {
     MarkdownPaste,
     Autocorrect.configure({ isEnabled: opts.autocorrect ?? (() => true) }),
     Spellcheck.configure(opts.spellcheck ?? {}),
+    Pictures.configure(opts.pictures ? { source: opts.pictures } : {}),
   ];
 }

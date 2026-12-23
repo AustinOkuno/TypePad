@@ -1,6 +1,7 @@
 //! Notes live as plain Markdown files in one folder. Every path the UI sends
 //! is relative to that folder and is validated so it can never escape it.
 
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -9,6 +10,8 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const TRASH: &str = ".trash";
+/// Pasted pictures live here (`src/images.ts`), so they sync with the notes.
+pub const IMAGES: &str = "images";
 const NOTE_EXTS: [&str; 3] = ["md", "markdown", "txt"];
 const MAX_HITS: usize = 200;
 
@@ -72,6 +75,32 @@ fn is_note(p: &Path) -> bool {
         .unwrap_or(false)
 }
 
+pub fn data_url(mime: &str, bytes: &[u8]) -> String {
+    format!("data:{mime};base64,{}", BASE64.encode(bytes))
+}
+
+pub fn image_mime(p: &Path) -> Option<&'static str> {
+    let ext = p.extension()?.to_str()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml",
+        _ => return None,
+    })
+}
+
+/// The pictures folder, which the files screen leaves out: it would only look
+/// like an empty folder there. One that also holds notes is still listed.
+fn is_images_dir(p: &Path) -> bool {
+    p.file_name()
+        .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(IMAGES))
+        && fs::read_dir(p).is_ok_and(|rd| rd.flatten().any(|f| image_mime(&f.path()).is_some()))
+}
+
 fn is_hidden(p: &Path) -> bool {
     p.file_name()
         .and_then(|n| n.to_str())
@@ -94,12 +123,16 @@ fn walk(root: &Path, dir: &Path) -> Result<Vec<Entry>, String> {
         }
         let name = item.file_name().to_string_lossy().into_owned();
         if p.is_dir() {
+            let children = walk(root, &p)?;
+            if dir == root && children.is_empty() && is_images_dir(&p) {
+                continue;
+            }
             out.push(Entry {
                 name,
                 path: rel_string(root, &p),
                 is_dir: true,
                 modified: modified_ms(&p),
-                children: Some(walk(root, &p)?),
+                children: Some(children),
             });
         } else if is_note(&p) {
             out.push(Entry {
@@ -125,17 +158,41 @@ pub fn read_note(root: &Path, rel: &str) -> Result<String, String> {
 
 /// Write via a temp file + rename so a crash never leaves a half-written note.
 pub fn write_note(root: &Path, rel: &str, content: &str) -> Result<(), String> {
+    write_atomic(&safe_join(root, rel)?, content.as_bytes())
+}
+
+/// A picture as a `data:` URL, which the webview can show as is.
+pub fn read_image(root: &Path, rel: &str) -> Result<String, String> {
+    let p = safe_join(root, rel)?;
+    let mime = image_mime(&p).ok_or_else(|| format!("not a picture: {rel}"))?;
+    let bytes = fs::read(p).map_err(|e| e.to_string())?;
+    Ok(data_url(mime, &bytes))
+}
+
+/// Save a new picture. Never replaces an existing file.
+pub fn write_image(root: &Path, rel: &str, data: &str) -> Result<(), String> {
     let target = safe_join(root, rel)?;
+    if image_mime(&target).is_none() {
+        return Err(format!("not a picture: {rel}"));
+    }
+    if target.exists() {
+        return Err(format!("\"{rel}\" already exists"));
+    }
+    let bytes = BASE64.decode(data).map_err(|e| e.to_string())?;
+    write_atomic(&target, &bytes)
+}
+
+fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = target.parent().ok_or("no parent")?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let file_name = target.file_name().ok_or("no file name")?.to_string_lossy();
     let tmp = parent.join(format!(".{file_name}.typepad-tmp"));
     {
         let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
-        f.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+        f.write_all(bytes).map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())?;
     }
-    fs::rename(&tmp, &target).map_err(|e| e.to_string())
+    fs::rename(&tmp, target).map_err(|e| e.to_string())
 }
 
 pub fn create_folder(root: &Path, rel: &str) -> Result<(), String> {
@@ -285,6 +342,37 @@ mod tests {
         assert_eq!(tree[0].children.as_ref().unwrap()[0].path, "Ideas/one.md");
         // No temp files left behind.
         assert!(!r.path().join("Ideas/.one.md.typepad-tmp").exists());
+    }
+
+    #[test]
+    fn pictures_roundtrip_and_stay_off_the_files_screen() {
+        let r = root();
+        write_image(r.path(), "images/a.png", "iVBORw==").unwrap();
+        assert_eq!(
+            fs::read(r.path().join("images/a.png")).unwrap(),
+            [0x89, b'P', b'N', b'G']
+        );
+        assert_eq!(
+            read_image(r.path(), "images/a.png").unwrap(),
+            "data:image/png;base64,iVBORw=="
+        );
+        assert!(list_tree(r.path()).unwrap().is_empty());
+        // Never overwrites, never leaves the folder, never touches notes.
+        assert!(write_image(r.path(), "images/a.png", "AAAA").is_err());
+        assert!(write_image(r.path(), "../a.png", "AAAA").is_err());
+        assert!(write_image(r.path(), "a.md", "AAAA").is_err());
+        assert!(write_image(r.path(), "images/b.png", "not base64!").is_err());
+        assert!(read_image(r.path(), "../a.png").is_err());
+        // A folder of that name with notes in it is Austin's own: keep it visible.
+        write_note(r.path(), "images/list.md", "x").unwrap();
+        assert_eq!(list_tree(r.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_empty_folder_named_images_is_listed() {
+        let r = root();
+        create_folder(r.path(), "images").unwrap();
+        assert_eq!(list_tree(r.path()).unwrap().len(), 1);
     }
 
     #[test]
