@@ -78,6 +78,13 @@ function blockToHtml(node: JSONContent): string | null {
 }
 
 const StyledParagraph = Paragraph.extend({
+  parseMarkdown(token, helpers) {
+    // TipTap unwraps a picture alone on its line, for block images. Ours are inline.
+    if (token.tokens?.length === 1 && token.tokens[0].type === 'image') {
+      return helpers.createNode('paragraph', undefined, helpers.parseInline(token.tokens));
+    }
+    return (this as unknown as { parent: (t: unknown, h: unknown) => JSONContent }).parent(token, helpers);
+  },
   renderMarkdown(node, helpers, ctx) {
     if (node && needsHtml(node)) {
       const html = blockToHtml(node);

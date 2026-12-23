@@ -60,6 +60,12 @@ export interface Backend {
   listTree(): Promise<Entry[]>;
   readNote(path: string): Promise<string>;
   writeNote(path: string, content: string): Promise<void>;
+  /** A picture in the notes folder, as a `data:` URL. */
+  readImage(path: string): Promise<string>;
+  /** Save a new picture (base64). Never overwrites one. */
+  writeImage(path: string, data: string): Promise<void>;
+  /** Pictures on the system clipboard that the paste event didn't include, as `data:` URLs. */
+  clipboardPictures(): Promise<string[]>;
   createFolder(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   /** Moves to `.trash/` inside the notes folder and returns where it went. Nothing is deleted for good. */

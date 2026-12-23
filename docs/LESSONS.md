@@ -234,3 +234,20 @@ Short, dated, actionable. Newest first. Each entry: what happened, the rule.
   (`existing_root`), only `create_notes_dir` does (first run, or the user
   chooses a new folder). The app checks on focus too, and also asks when a
   folder that had notes (`notesSeen`) is suddenly empty.
+
+## 2026-12-23 Pasting pictures
+- **WebKitGTK gives the page no image data on paste.** A screenshot arrives as
+  a paste event with no types and no files, so code that passed in Chromium
+  did nothing in the real Linux app. `clipboard.rs` reads it through GTK.
+  Rule: test anything touching the clipboard in the real app: `xvfb-run`, put
+  data on it with `xclip -selection clipboard -t image/png`, then
+  `xdotool key ctrl+v`.
+- **Match the crate version Tauri already uses** (`gtk` in `Cargo.lock`).
+  Asking for an older one made cargo silently downgrade and drop unrelated
+  packages. If it happens: `git checkout Cargo.lock` and build again.
+- **Word and Excel put a snapshot image next to copied text.** Only paste the
+  image when the HTML beside it has no text (`clipboardPictures`).
+- **ProseMirror parses the clipboard HTML before `handlePaste` runs.** To
+  decide first, use `handleDOMEvents.paste`.
+- Known limit: `@tiptap/markdown` drops the link around a linked picture
+  (`[![x](a.png)](url)`) when the note is saved; the picture itself stays.

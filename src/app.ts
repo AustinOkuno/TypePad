@@ -17,6 +17,7 @@ import type { SyncResult } from './backend';
 import { SYNC_HELP, syncSection } from './ui/syncSettings';
 import { SpellSupport } from './spell/spellSupport';
 import { WELCOME } from './welcome';
+import { IMAGES_DIR, Pictures, imagesPrefix, relinkPictures } from './images';
 import { openHistory } from './ui/history';
 import { dailyNoteHeading, dailyNotePath, dropPaths, remapPaths } from './notesView';
 
@@ -68,6 +69,16 @@ export class App {
   private saving: Promise<void> = Promise.resolve();
   private notesDir = '';
   private spell = new SpellSupport({ settings: () => this.settings, update: (p) => this.updateSettings(p), editor: () => this.editor });
+
+  private pictures = new Pictures(
+    {
+      readImage: (p) => this.backend.readImage(p),
+      writeImage: (p, d) => this.backend.writeImage(p, d),
+      clipboardPictures: () => this.backend.clipboardPictures(),
+    },
+    () => this.current?.path ?? '',
+    (src, err) => this.pictureFailed(src, err),
+  );
 
   constructor(private backend: Backend, private root: HTMLElement) {}
 
@@ -210,6 +221,7 @@ export class App {
         smartPunctuation: () => this.settings.smartTyping,
         autocorrect: () => this.settings.autocorrect,
         spellcheck: this.spell.options(),
+        pictures: this.pictures,
       }),
       contentType: 'markdown',
       content: '',
@@ -349,6 +361,7 @@ export class App {
     clearTimeout(this.saveTimer);
     this.flushSettings();
     this.saving = this.saving.then(async () => {
+      await this.pictures.settled();
       const note = this.current;
       if (!note) return;
       const md = this.editor.getMarkdown();
@@ -366,6 +379,16 @@ export class App {
       }
     });
     return this.saving;
+  }
+
+  /** A pasted picture didn't reach the disk: say so, and don't leave a dead link. */
+  private pictureFailed(src: string, err: unknown) {
+    const { tr, doc } = this.editor.state;
+    doc.descendants((node, pos) => {
+      if (node.type.name === 'image' && node.attrs.src === src) tr.delete(tr.mapping.map(pos), tr.mapping.map(pos + 1));
+    });
+    if (tr.docChanged) this.editor.view.dispatch(tr);
+    toast(`Couldn't save the picture: ${err}`, undefined, 8000);
   }
 
   private setSaveState(state: SaveState, detail = '') {
@@ -435,6 +458,7 @@ export class App {
     const name = await promptText(parent ? `New folder in ${parent}` : 'New folder', '', { placeholder: 'Folder name', okLabel: 'Create' });
     if (!name) return;
     const safe = slugTitle(name);
+    if (!parent && safe.toLowerCase() === IMAGES_DIR) return toast(`“${safe}” is where TypePad keeps your pictures. Pick another name`);
     if (this.siblings(parent).has(safe.toLowerCase())) return toast(`“${safe}” already exists`);
     const path = join(parent, safe);
     await this.backend.createFolder(path);
@@ -482,6 +506,7 @@ export class App {
       this.fitTitle();
       return;
     }
+    await this.relinkMoved(from, to);
     if (this.settings.pinned.some((p) => p === from || p.startsWith(from + '/'))) {
       this.updateSettings({ pinned: remapPaths(this.settings.pinned, from, to) });
     }
@@ -493,6 +518,22 @@ export class App {
       this.updateSettings({ lastOpened: this.current.path });
     }
     await this.refreshTree();
+  }
+
+  /** Notes link to pictures relative to their own folder; keep that true after a move. */
+  private async relinkMoved(from: string, to: string) {
+    if (imagesPrefix(from) === imagesPrefix(to)) return;
+    for (const { path } of this.allNotes()) {
+      if (path !== from && !path.startsWith(from + '/')) continue;
+      const moved = to + path.slice(from.length);
+      try {
+        const md = await this.backend.readNote(moved);
+        const fixed = relinkPictures(md, path, moved);
+        if (fixed !== md) await this.backend.writeNote(moved, fixed);
+      } catch (err) {
+        console.error('could not update picture links in', moved, err); // still shown: load() falls back to images/
+      }
+    }
   }
 
   async move(from: string, folder: string) {

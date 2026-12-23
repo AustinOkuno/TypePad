@@ -24,6 +24,15 @@ export class TauriBackend implements Backend {
   writeNote(path: string, content: string) {
     return invoke<void>('write_note', { path, content });
   }
+  readImage(path: string) {
+    return invoke<string>('read_image', { path });
+  }
+  writeImage(path: string, data: string) {
+    return invoke<void>('write_image', { path, data });
+  }
+  clipboardPictures() {
+    return invoke<string[]>('clipboard_pictures');
+  }
   createFolder(path: string) {
     return invoke<void>('create_folder', { path });
   }

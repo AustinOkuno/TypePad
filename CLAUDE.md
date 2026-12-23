@@ -23,6 +23,8 @@ then `docs/WORKFLOW.md` and `docs/LESSONS.md`, before doing anything.
 - Notes are plain Markdown files in one folder. Never lock data in. Formatting
   Markdown can't express (colour, font, size, align, spacing) is saved as a
   one-line HTML paragraph inside the .md (`src/editor/styles.ts`).
+- Pictures: Ctrl+V saves the image as a file in `images/` in the notes folder and links it
+  with ordinary Markdown (`src/images.ts`). The files screen leaves that folder out.
 - Spelling: red underline; left-click the word for a suggestion card, right-click for the full menu.
   Nothing is ever deleted for good: "delete" moves to `.trash/`.
 - Wanted next: spellcheck with red underlines + right-click suggestions,

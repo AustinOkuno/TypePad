@@ -38,6 +38,11 @@
   commits, following renames; preview marks changed lines; restore is a
   normal edit (Ctrl+Z undoes it)
 
+## Done (pictures)
+- Paste a screenshot, a copied web image or a copied image file with Ctrl+V.
+  Saved as a file in `images/` inside the notes folder and linked with plain
+  Markdown, so it syncs with the notes. Links are fixed when a note moves.
+
 ## Next (parallel threads)
 1. ~~**Spellcheck + autocorrect**~~ Done: bundled Hunspell en_US (nspell) with
    red underlines, right-click suggestions / Add to dictionary / Ignore, and
@@ -54,7 +59,8 @@
 ## Ideas
 - Tabs or split view
 - Export to HTML / .docx
-- Images (paste/drag) stored next to notes; tables
+- Pictures: resize by dragging a corner, drag files in, clean up unused files in `images/`
+- Tables
 - Templates (new note from a template folder)
 - Outline panel from headings; focus mode (dim other paragraphs); typewriter scrolling
 - Backlinks / `[[wiki links]]` between notes
